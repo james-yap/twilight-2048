@@ -43,5 +43,5 @@ def gate(b, bit, x, top, name="gate"):
 
 
 def nonzero(b, x, name="nonzero"):
-    """The bit x >= 1, for a whole number x >= 0: x - relu(x - 1). One neuron."""
-    return x - b.relu(x - 1, name)
+    """The bit x >= 1, for a whole number x >= 0: x - relu(x - 1). One neuron, named `name` + "-1"."""
+    return x - b.relu(x - 1, f"{name}-1")
