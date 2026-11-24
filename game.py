@@ -96,8 +96,10 @@ def build():
 
     # 1. Read the board in the arrow's order. Only the pressed key's term is not 0.
     rows = [
-        [sum((gate(b, keys[d], board[line_cell(d, line, p)], TOP, f"read/{d}/line{line}/{p}") for d in DIRECTIONS),
-             start=0)
+        [b.label(f"line{line}/read{p}",
+                 sum((gate(b, keys[d], board[line_cell(d, line, p)], TOP, f"read/{d}/line{line}/{p}")
+                      for d in DIRECTIONS),
+                     start=0))
          for p in range(SIZE)]
         for line in range(SIZE)
     ]
