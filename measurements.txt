@@ -1,0 +1,20 @@
+inputs 15, outputs 23
+neurons 559, layers 19 + 1 linear output layer
+copies (relu(x) = x, carrying a value to a later layer) 1934
+parameters (weights and biases) 325276, of which nonzero 6877
+layer: neurons + copies = 1: 90+14, 2: 9+104, 3: 27+110, 4: 18+92, 5: 15+71, 6: 75+86, 7: 6+152, 8: 45+107, 9: 30+119, 10: 15+116, 11: 9+119, 12: 36+106, 13: 36+133, 14: 11+142, 15: 36+89, 16: 27+89, 17: 9+89, 18: 63+98, 19: 2+98
+1. read lines in the arrow's order: 36 neurons, layers 1-1
+2. slide lines: 249 neurons, layers 2-11
+3. write lines back: 64 neurons, layers 12-14
+4. spawn a 2: 145 neurons, layers 1-17
+5. won and game over: 65 neurons, layers 18-19
+one line's slide: 83 neurons, layers 2-11
+random agent: 1000 games, 0 won (0.0%), moves 42957 (mismatches with rules.py: 0), 4.1 s
+  score median 188.0, mean 184.9, min 28, max 552
+  moves per game mean 43.0
+  largest tile: {8: 44, 16: 345, 32: 533, 64: 78}
+expectiminimax (2 moves): 1000 games, 436 won (43.6%), moves 70034 (mismatches with rules.py: 0), 142.9 s
+  score median 600.0, mean 641.4, min 212, max 968
+  moves per game mean 70.0
+  largest tile: {32: 70, 64: 494, 128: 436}
+  states the network computed per move: mean 217, max 900

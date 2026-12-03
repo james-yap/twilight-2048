@@ -1,0 +1,52 @@
+# twilight-2048
+
+COMP 3106 (Fall 2026) final project: a small version of the game 2048 whose rules are computed by a neural network
+with hand-picked weights. No weight is learned. Every move runs the same network once, with no `if` and no loop
+inside it.
+
+The game: a 3 x 3 board, a 2 appears in a random empty cell after every move that changes the board, and the game is
+won when a 128 appears or lost when no move is left.
+
+## Running it
+
+Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 and NumPy).
+
+```sh
+uv run python play.py       # play in the terminal
+uv run python measure.py    # the numbers in the report: network size, 1,000 games per agent
+```
+
+In the game, the arrow keys or W A S D move the tiles. X prints the values inside the network for the last move:
+for each line, the tiles as read in the move's direction, which slots are occupied, the packed line, the merges and
+the result, then where the new 2 went.
+
+## Files, in reading order
+
+- `rules.py`: the rules in plain Python, about 100 lines. The network is tested against it.
+- `net.py`: a small library for writing a network by hand. Each neuron is `relu(w . x + b)` with weights we choose.
+  `Builder.compile` packs the neurons into ordinary layers, `x = relu(W x + b)`, plus a linear output layer.
+- `gates.py`: the building blocks: AND, OR, NOT, "x == y", "x >= c" and "bit ? x : 0", each a few ReLU neurons.
+- `game.py`: the rules as a network, built from the building blocks.
+- `host.py`: the Python around the network. It turns a game into the network's inputs and back, draws the random
+  number for each move, and starts new games. It never applies a rule.
+- `agents.py`: a random player and a 2-move expectiminimax player. Both use only the network to see what a move
+  does.
+- `play.py`: the terminal game.
+- `measure.py`: the measurements for the report.
+
+## How the network works
+
+A cell holds an exponent: 0 is empty, and e is the tile 2^e. Every value in the network is a small whole number,
+so the network is exact, not approximately right.
+
+1. **Every move is a move to the left.** The network reads each line in the order of the pressed arrow: moving
+   down, line 1 is column 1 read from the bottom up. It can't branch on the arrow, so each value is a sum over the
+   4 directions, gated by the arrow's input bit: only the pressed arrow's term isn't 0.
+2. **Slide each line** (the same weights for every line): pack the tiles to the front, merge equal neighbours (the
+   front pair first, each tile at most once), and pack again.
+3. **Write the lines back** the same way, the other way around.
+4. **Spawn a 2.** The host draws a whole number `slot` in 0..2519. The new 2 goes into the k-th empty cell, with
+   k = slot * n // 2520 for n empty cells. 2520 is the least common multiple of 1..9, so every empty cell is equally
+   likely. The network has no products, so it counts k with fixed thresholds on `slot`, one set for each n.
+
+The documents (proposal `main.typ`, report `report.typ`) are in the same folder.
