@@ -1,0 +1,66 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='500' height='585' viewBox='0 0 500 585'>
+<text x='20' y='30' font-family='Helvetica, Arial, sans-serif' font-size='12' text-anchor='start' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>position / slot</text>
+<text x='190' y='30' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>0</text>
+<text x='280' y='30' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='370' y='30' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>2</text>
+<text x='20' y='80' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>read</text>
+<rect x='162.0' y='52.0' width='56' height='56' fill='#efefef' stroke='#8a8a8a'/>
+<text x='190' y='80' font-family='Helvetica, Arial, sans-serif' font-size='18' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>2</text>
+<rect x='252.0' y='52.0' width='56' height='56' fill='white' stroke='#8a8a8a'/>
+<text x='280' y='80' font-family='Helvetica, Arial, sans-serif' font-size='20' text-anchor='middle' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>·</text>
+<rect x='342.0' y='52.0' width='56' height='56' fill='#efefef' stroke='#8a8a8a'/>
+<text x='370' y='80' font-family='Helvetica, Arial, sans-serif' font-size='18' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>2</text>
+<text x='20' y='130' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>occupied</text>
+<text x='190' y='130' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='280' y='130' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>0</text>
+<text x='370' y='130' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='20' y='160' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>tiles before</text>
+<text x='190' y='160' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>0</text>
+<text x='280' y='160' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='370' y='160' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='20' y='210' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>packedFrom</text>
+<text x='20' y='226' font-family='Helvetica, Arial, sans-serif' font-size='11' text-anchor='start' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>position → slot</text>
+<line x1='190' y1='175' x2='190' y2='245' stroke='#1f5fbf' stroke-width='2.5'/>
+<line x1='280' y1='175' x2='190' y2='245' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<line x1='370' y1='175' x2='190' y2='245' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<line x1='280' y1='175' x2='280' y2='245' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<line x1='370' y1='175' x2='280' y2='245' stroke='#1f5fbf' stroke-width='2.5'/>
+<line x1='370' y1='175' x2='370' y2='245' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<text x='20' y='275' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>packed</text>
+<rect x='162.0' y='247.0' width='56' height='56' fill='#efefef' stroke='#8a8a8a'/>
+<text x='190' y='275' font-family='Helvetica, Arial, sans-serif' font-size='18' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>2</text>
+<rect x='252.0' y='247.0' width='56' height='56' fill='#efefef' stroke='#8a8a8a'/>
+<text x='280' y='275' font-family='Helvetica, Arial, sans-serif' font-size='18' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>2</text>
+<rect x='342.0' y='247.0' width='56' height='56' fill='white' stroke='#8a8a8a'/>
+<text x='370' y='275' font-family='Helvetica, Arial, sans-serif' font-size='20' text-anchor='middle' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>·</text>
+<text x='20' y='325' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>merges</text>
+<text x='20' y='341' font-family='Helvetica, Arial, sans-serif' font-size='11' text-anchor='start' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>slot s with s + 1</text>
+<text x='235.0' y='325' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='325.0' y='325' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>0</text>
+<text x='20' y='360' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>survives</text>
+<text x='190' y='360' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='280' y='360' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>0</text>
+<text x='370' y='360' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>0</text>
+<text x='20' y='390' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>final slot</text>
+<text x='190' y='390' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>0</text>
+<text x='280' y='390' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='370' y='390' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>1</text>
+<text x='20' y='440' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>lands</text>
+<text x='20' y='456' font-family='Helvetica, Arial, sans-serif' font-size='11' text-anchor='start' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>slot → final slot</text>
+<line x1='190' y1='405' x2='190' y2='475' stroke='#1f5fbf' stroke-width='2.5'/>
+<line x1='280' y1='405' x2='190' y2='475' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<line x1='370' y1='405' x2='190' y2='475' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<line x1='280' y1='405' x2='280' y2='475' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<line x1='370' y1='405' x2='280' y2='475' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<line x1='370' y1='405' x2='370' y2='475' stroke='#d0d0d0' stroke-width='1.2' stroke-dasharray='4 3'/>
+<text x='20' y='505' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>result</text>
+<text x='20' y='521' font-family='Helvetica, Arial, sans-serif' font-size='11' text-anchor='start' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>packed + merges</text>
+<rect x='162.0' y='477.0' width='56' height='56' fill='#efefef' stroke='#8a8a8a'/>
+<text x='190' y='505' font-family='Helvetica, Arial, sans-serif' font-size='18' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>4</text>
+<rect x='252.0' y='477.0' width='56' height='56' fill='white' stroke='#8a8a8a'/>
+<text x='280' y='505' font-family='Helvetica, Arial, sans-serif' font-size='20' text-anchor='middle' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>·</text>
+<rect x='342.0' y='477.0' width='56' height='56' fill='white' stroke='#8a8a8a'/>
+<text x='370' y='505' font-family='Helvetica, Arial, sans-serif' font-size='20' text-anchor='middle' fill='#8a8a8a' font-weight='normal' dominant-baseline='middle'>·</text>
+<text x='20' y='555' font-family='Helvetica, Arial, sans-serif' font-size='14' text-anchor='start' fill='#222222' font-weight='normal' dominant-baseline='middle'>points</text>
+<text x='190' y='555' font-family='Helvetica, Arial, sans-serif' font-size='15' text-anchor='middle' fill='#222222' font-weight='normal' dominant-baseline='middle'>4</text>
+</svg>
