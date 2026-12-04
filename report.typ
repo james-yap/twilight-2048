@@ -11,9 +11,10 @@
   authors: ("Ryushen Tan, TODO student number", "James Yap, TODO student number", "Ryan Zhang, TODO student number"),
   date: datetime(year: 2026, month: 12, day: 11),
   abstract: [
-    The game 2048, written as one hand-wired neural network with no branches
-    at runtime. Code:
-    #link("https://github.com/james-yap/handwired/tree/main/game2048")[github.com/james-yap/handwired], folder `game2048/`.
+    A small version of the game 2048 whose rules are computed by a neural
+    network with hand-picked weights, and an expectiminimax player that uses
+    that network as its model of the game. Code:
+    #link("https://github.com/james-yap/twilight-2048")[github.com/james-yap/twilight-2048].
   ],
   // Placed by hand at the end, since ilm sets it at 0.85em, below the 10pt minimum.
   bibliography: none,
@@ -30,10 +31,7 @@
 = Statement of contributions
 
 #todo[Say whether each member made a significant contribution and whether the
-contributions were about equal, and list what each member worked on. The
-proposal's schedule assigned the building blocks, the slide circuit and the page
-to RT, the reference rules, the test harness, the spawn, score and status
-circuits and the measurements to JY, and the agents and diagrams to RZ.]
+contributions were about equal, and list what each member worked on.]
 
 = Introduction
 
@@ -42,48 +40,41 @@ circuits and the measurements to JY, and the agents and diagrams to RZ.]
 A neural network is usually trained: we pick an architecture, and gradient
 descent picks the weights so that the network approximates some target function.
 A network can also be built by hand. A single neuron
-$y = "ReLU"(w dot x + b)$ with $"ReLU"(z) = max(0, z)$ can act as a logic gate
-if we choose $w$ and $b$ ourselves, e.g. $"ReLU"(a + b - 1)$ is the AND of two
-bits $a$ and $b$. Gates like this can be combined into any Boolean function
+$y = "ReLU"(w dot x + b)$, with $"ReLU"(z) = max(0, z)$, acts as a logic gate if
+we choose $w$ and $b$ ourselves. For example, $"ReLU"(a + b - 1)$ is the AND of
+two bits $a$ and $b$. Exercises 1 and 2 of the course's neural network module
+ask for exactly this: a single neuron for NAND and NOR, with weights picked by
+hand. Gates like these can be combined into any Boolean function
 @mcculloch1943logical.
 
-The library handwired @chenglou2026handwired is built on this idea. Builder
-code, written in TypeScript, runs once and appends neurons to a _circuit_. The
-library then compiles the circuit into one fixed list of operations: weighted
-sums, products and ReLUs over 32-bit floats (FP32). It runs this list on the CPU
-in JavaScript, or on the GPU through WebGPU. The program that runs has no `if`
-and no loop: every input runs exactly the same operations.
+This project takes that exercise further: the complete rules of a game, built
+from neurons whose weights we picked, with no training.
 
 == Objectives
 
-The objective of the project was to write the rules of the game 2048 as such a
-network, so that every key press runs the same fixed list of operations no
-matter what is on the board, and to check that the network plays exactly the
-same game as an ordinary JavaScript version of the rules. In more detail:
++ Write the rules of a small version of the game 2048 as a neural network of
+  ReLU neurons with hand-picked weights. The network has only ordinary layers,
+  $x_"next" = "ReLU"(W x + b)$, and no `if` or loop: every move runs the same
+  network once.
++ Make the network exact: after every move, its board, score and status must be
+  equal to an ordinary implementation of the rules.
++ Keep the network readable: every neuron has a name and a meaning, and a reader
+  can check its weights by hand.
++ Connect it to search: an expectiminimax player that uses the network, and
+  nothing else, to see what a move does.
 
-+ Express every rule of the game (sliding, merging, spawning a new tile, the
-  score, winning and losing) with hand-picked weights only. Control flow such as
-  `if` and `for` is only allowed in the builder code that creates the network,
-  and in the host code that reads keys and draws the board, which never looks at
-  the rules.
-+ Make the network exact, not approximately right: after every key press, its
-  board and score must be equal to the reference rules.
-+ Measure how big the network is (operations, weights, depth).
-+ Show the network's inner values, so that a reader can follow a row sliding
-  inside the network (the inspector panel).
-
-We did not try to build a strong 2048 player.
+Building a strong player was not an objective.
 
 == Related work
 
 *Neurons as logic.* McCulloch and Pitts showed that threshold neurons can
 compute logic functions @mcculloch1943logical. Minsky and Papert showed that a
 single-layer perceptron can't compute XOR @minsky1969perceptrons, which is why
-our XOR-like gates need a hidden ReLU. Recurrent networks with rational weights
+some of our gates need a hidden layer. Recurrent networks with rational weights
 can simulate a Turing machine @siegelmann1995computational, and transformers
 with hard attention are Turing complete as well @perez2021attention. These
-results show that _some_ network exists for a computation. We build one
-specific network by hand and check it.
+results show that _some_ network exists for a computation. We build one specific
+network by hand and check it.
 
 *Programs compiled into transformers.* RASP @weiss2021thinking is a small
 programming language whose operations match what one transformer layer can do:
@@ -91,18 +82,18 @@ elementwise maps, `select` (an attention pattern), `aggregate` (read through tha
 pattern) and `selector_width` (count the selected positions). Tracr
 @lindner2023tracr compiles RASP programs into the weights of a real transformer,
 to give interpretability research models whose correct explanation is known.
-Our slide circuit uses the same patterns: `tilesBefore` is a count like
-`selector_width`, and the matrix `packedFrom` together with the sum that reads
-through it is a hard `select` and `aggregate` (@sec:slide).
+Our slide uses the same patterns: counting the tiles before a position is a
+`selector_width`, and moving each tile to its slot is a hard `select` followed by
+an `aggregate` (@sec:slide).
 
 *2048 and AI.* Most AI work on 2048 is about playing it well, e.g. with
 temporal difference learning of n-tuple networks @szubert2014temporal, or with
-expectimax search @russell2021aima. Our network does not choose moves. It _is_
-the game: the environment that a player would act in.
+expectimax search @russell2021aima. Here the network does not choose moves. It
+_is_ the game, and a search player is built on top of it.
 
-*handwired.* The library's own examples are user interface widgets and an
-experimental compiler from a subset of TypeScript to circuits. None of them is a
-game with randomness.
+An earlier prototype of this project used handwired @chenglou2026handwired, a
+TypeScript library for hand-written networks. The version described here is
+written from scratch in Python, with a much smaller set of building blocks.
 
 == Novelty
 
@@ -110,323 +101,304 @@ Tracr and RASP already turn hand-written programs into exact network weights
 without training, so building a network by hand is not new in itself. What is
 different here:
 
-- The target is a plain feedforward network of weighted sums, products and
-  ReLUs, not a transformer, and every value is exact. Tracr's compiled attention
-  only approximates hard attention with a large softmax scale.
-- The network keeps state: its output (board, score, best score) is fed back as
-  its next input on every key press, and randomness comes in through input cells.
-- We check exactness by comparing with a reference implementation on every row
-  that can occur and over many complete games.
+- The network is a plain multilayer perceptron of ReLU layers, not a transformer,
+  and every value is exact. Tracr's compiled attention only approximates hard
+  attention with a large softmax scale.
+- The network keeps state: its output (board and score) is fed back as its next
+  input on every move, and randomness comes in through an input.
+- A search player uses the network as its model, and we check the network
+  against a reference implementation on every line, on 100,000 random states and
+  over 2,000 complete games.
 
 = Methods
 
 == The AI method: a hand-designed network
 
-The method is a hand-designed neural network. No weight is learned. Every
-operation in the network is one of:
+Every neuron computes $"ReLU"(w dot x + b)$, with $w$ and $b$ picked by us. A
+weighted sum of neurons is not a neuron of its own: it is folded into the
+weights of the neuron that reads it. A small Python library (`net.py`) collects
+the named neurons and packs them into layers. Layer $L$ holds the neurons whose
+longest chain of inputs is $L$ long, so the network is
+$ x_L = "ReLU"(W_L x_(L-1) + b_L), quad L = 1, dots, 19, quad "out" = W_"out" x_19 + b_"out" $
+with $x_0$ the inputs. A value computed early but read later is carried
+forward by a _copy_ neuron, $"ReLU"(1 dot x) = x$. This is exact because every
+value is at least 0: the inputs are, and every neuron is a ReLU.
 
-- an *affine* operation: $sum_i w_i x_i + b$, i.e. a weighted sum with a bias;
-- a *ReGLU* @shazeer2020glu: $(sum_i u_i x_i + c) dot "ReLU"(sum_i w_i x_i + b)$,
-  i.e. a ReLU neuron multiplied by a second weighted sum. With the second sum
-  equal to the constant 1 it is a plain ReLU neuron;
-- a *product* of two values, used to gate a value by a bit;
-- a *table read* of a constant table at a whole-number index, used only to look
-  up $2^(e + 1)$ for the score.
-
-@tab:gates lists the gates we build from these. $a, b, c$ are bits and $x, y$
-are whole numbers. The network's comparisons come from handwired's
-`emitCompare`, which needs about 2 operations when both sides are declared to be
-whole numbers, and about 15 otherwise. The two comparison rows of the table
-show one way to write them, for the idea.
+@tab:gates lists the building blocks (`gates.py`). A bit is a value that is
+exactly 0 or 1. Every other value is a small whole number. An `if` becomes
+arithmetic: `bit ? x : 0` is $"ReLU"(x - M(1 - "bit"))$ for $0 <= x <= M$. When
+the bit is 1 this is $x$, and when it is 0 the argument is at most 0. So the
+network needs no multiplication of two values.
 
 #figure(
   table(
-    columns: 2,
-    align: left,
-    table.header[*JavaScript*][*Hand-wired neurons*],
-    [`!a`], [$1 - a$],
-    [`a && b`], [$"ReLU"(a + b - 1)$],
-    [`a || b`], [$1 - "ReLU"(1 - a - b)$],
-    [`x >= y`], [$"ReLU"(x - y + 1) - "ReLU"(x - y)$],
-    [`x === y`], [$"ReLU"(1 - "ReLU"(x - y) - "ReLU"(y - x))$],
-    [`c ? x : 0`], [$x dot "ReLU"(c)$ (one ReGLU)],
+    columns: 3,
+    align: (left, left, right),
+    table.header[*Meaning*][*Neurons*][*Count*],
+    [`!a`], [$1 - a$], [0],
+    [`a && b && ...` ($n$ bits)], [$"ReLU"(a + b + dots - (n - 1))$], [1],
+    [`a || b || ...`], [$1 - "ReLU"(1 - a - b - dots)$], [1],
+    [`x >= 1` ($x >= 0$)], [$x - "ReLU"(x - 1)$], [1],
+    [`x >= c`], [$"ReLU"(x - c + 1) - "ReLU"(x - c)$], [2],
+    [`x == y`, with $d = x - y$], [$"ReLU"(d + 1) - 2 "ReLU"(d) + "ReLU"(d - 1)$], [3],
+    [`bit ? x : 0`, $0 <= x <= M$], [$"ReLU"(x - M(1 - "bit"))$], [1],
   ),
-  caption: [Building blocks.],
+  caption: [Building blocks. $a, b$ are bits and $x, y, c$ are whole numbers.
+    "Count" is the number of ReLU neurons. Each was tested over its whole input
+    range.],
 ) <tab:gates>
 
-An `if` becomes
-arithmetic: `bit ? x : y` is computed as $"bit" dot x + (1 - "bit") dot y$.
-Both sides are always computed, and the bit picks one.
+The test `x == y` is a "hat": it is 1 at $d = 0$ and 0 at every other whole
+number $d$. @fig:merge shows how these blocks combine into one decision of the
+game: whether slot 1 of a line merges with slot 2.
 
-The network is applied once per key press, like a recurrent network unrolled
-one step at a time: the next board, score and best score that it outputs are
-written back into its input cells by the host.
+#figure(
+  image("media/merge_neurons.svg", width: 88%),
+  caption: [One merge decision as connected neurons, with every weight on its
+    edge and every bias in its neuron: slot 1 merges with slot 2 when slot 2
+    holds a tile, both hold the same tile, and slot 1 didn't already merge into
+    slot 0. The "NOT" of `merges0` folds into the weight $-1$ and the bias.],
+) <fig:merge>
+
+In the terms of the course's neural network module, the network is a
+feedforward network that is used like a recurrent one: its board and score
+outputs are its next inputs. The same slide weights are used for every line of
+the board, the way a convolution uses the same kernel at every position.
 
 == Task environment
 
-The environment is the game 2048 on a $4 times 4$ board. Each cell holds an
-exponent $e$: 0 is an empty cell and $e >= 1$ is the tile $2^e$, so the largest
-tile, $2^17 = 131072$, is $e = 17$. An arrow key slides every tile as far as it
-can go in that direction. Two equal neighbours merge into one tile of twice the
-value, each tile at most once per move, and the merged value is added to the
-score. After a move that changes the board, a 2 (probability 0.9) or a 4
-(probability 0.1) appears in a random empty cell. The game is won once a tile
-reaches $2^11 = 2048$, and is over when no move changes the board.
+The environment is a small version of 2048 (`rules.py`, about 100 lines of
+plain Python). The board is $3 times 3$. Each cell holds an exponent $e$: 0 is an
+empty cell and $e >= 1$ is the tile $2^e$. An arrow key slides every tile as far
+as it can go. Two equal neighbours merge into one tile of twice the value, each
+tile at most once per move, and the new tile's value is added to the score.
+After a move that changes the board, a 2 appears in a random empty cell. The game
+is won when a 128 appears ($e = 7$) and lost when no move changes the board.
 
-The reference rules are `rules.ts`, about 100 lines of plain JavaScript. All of
-the numbers that the game logic uses are small whole numbers, and FP32 stores
-every whole number in $[-2^24, 2^24]$ exactly @goldberg1991floating, so the
-network can compute the rules exactly.
+The game is fully observable, stochastic (the new tile), sequential and
+discrete. Since the game ends at 128, every value in the network is a small
+whole number, and FP32 stores every whole number up to $2^24$ exactly
+@goldberg1991floating, so the network computes the rules exactly.
 
-The inputs of the network for one key press are:
-
-- the 16 board exponents, the score and the best score (its state);
-- 5 key bits (left, right, up, down, new game), at most one of them 1;
-- 2 random draws for new tiles. Each draw is a whole number
-  $s in [0, 720720)$ and a bit for "4 instead of 2". The host draws them with
-  `Math.random()`, since a network can't.
+The network's inputs for one move are the 9 exponents, the score, 4 arrow bits
+(exactly one is 1) and one random whole number $s in [0, 2520)$ drawn by the
+host, since a network can't make random numbers. Its outputs are the next board
+and score, the bits "changed", "won" and "game over", and the board before the
+new 2 with its number of empty cells (for the search player).
 
 == The network
 
-The network has four parts. We describe the first three, which are the game
-logic. The fourth part animates the tiles with springs. It is not part of the
-rules, but it is computed by the same network.
+The network (`game.py`) has five parts:
 
-*1. Every move is a move to the left.* Instead of 4 slide circuits, the network
-reads the board in the order of the pressed arrow. "Row" $l$ position $p$ is
-$sum_d "key"_d dot "board"["lineCell"(d, l, p)]$ over the 4 directions $d$. Only
-the pressed key's term is nonzero. Writing the rows back uses the same sum the
-other way around.
++ *Every move is a move to the left.* Instead of 4 slide circuits, the network
+  reads each line in the order of the pressed arrow: moving down, line 1 is
+  column 1 read from the bottom up. Each value is a sum over the 4 directions
+  of `key ? cell : 0`, and only the pressed key's term isn't 0.
++ *Slide each line* to the left (@sec:slide).
++ *Write the lines back* the same way, the other way around, and compare the
+  result with the old board to get the bit "changed".
++ *Spawn a 2.* The 2 goes into the $k$-th empty cell, with
+  $k = floor(s n slash 2520)$ for $n$ empty cells. 2520 is the least common
+  multiple of $1, dots, 9$, so every empty cell gets exactly $2520 slash n$ of the
+  values of $s$: each is equally likely. The network can't multiply $s$ by $n$,
+  so it counts $k$ with fixed thresholds:
+  $ k = sum_(n=2)^9 sum_(m=1)^(n-1) [n_"empty" = n] and [s >= m dot 2520 slash n]. $
+  Cell $c$ gets the 2 when the move changed the board, $c$ is empty, and the
+  number of empty cells before $c$ equals $k$.
++ *Won and game over.* Won is "some cell $>= 7$". Game over is "no cell is
+  empty and no two neighbours are equal".
 
-*2. Sliding one row* (`slideRowLeft`, @sec:slide).
+== Sliding one line <sec:slide>
 
-*3. The board after the key.* The board changed if not all 16 cells are equal
-to the old board. A new tile goes into the $k$-th empty cell in reading order,
-with
-$ k = floor((s dot n) / 720720) $
-where $n$ is the number of empty cells. The network computes $k$ as the number
-of thresholds $m dot 720720$, $m = 1, dots, 15$, that $s dot n$ reaches. Since
-$720720$ is the least common multiple of $1, dots, 16$, every empty cell gets
-exactly $720720 slash n$ of the possible values of $s$, so each empty cell is
-equally likely. Since $s dot n < 720720 dot 16 = 11531520 < 2^24$, the product is
-exact in FP32. The score adds $sum_s "merges"_s dot 2^("packed"_s + 1)$ for every
-row. Winning is "some cell $>= 11$", and game over is "no cell is 0 and no two
-neighbours are equal".
-
-== Sliding one row <sec:slide>
-
-The reference `slideLine` filters out the empty cells, merges equal neighbours
-in a `for` loop, and packs the result again. The network does the same three
-steps without a loop. For a row $r_0, dots, r_3$ of exponents:
+The reference `slide_line` removes the empty cells, merges equal neighbours in a
+loop, and packs the result again. The network does the same three steps with
+no loop. For a line $r_0, r_1, r_2$:
 
 + *Pack.* $"occupied"_p = [r_p >= 1]$. A tile lands in the slot numbered by how
-  many tiles are before it: $"tilesBefore"_p = sum_(q < p) "occupied"_q$. The bit
-  matrix $"packedFrom"_(s,p) = "occupied"_p and ["tilesBefore"_p = s]$ says that
-  the tile at position $p$ lands in slot $s$, and
-  $"packed"_s = sum_p "packedFrom"_(s,p) dot r_p$.
+  many tiles are before it, $"before"_p = sum_(q < p) "occupied"_q$. The bit
+  $"packedFrom"_(s,p) = "occupied"_p and ["before"_p = s]$ says that the tile at
+  position $p$ lands in slot $s$, and
+  $"packed"_s = sum_p ("packedFrom"_(s,p) ? r_p : 0)$.
 + *Merge.* $"merges"_s = "filled"_(s+1) and ["packed"_s = "packed"_(s+1)] and
-  not "merges"_(s-1)$, for $s = 0, 1, 2$, and $"merges"_3 = 0$. This is a chain
-  of 3 steps, since a row has 3 neighbour pairs.
-+ *Pack again.* Slot $s$ survives if it holds a tile that did not merge into
-  the slot before it. A surviving tile moves left by the number of merges before
-  it, to $"finalSlot"_s = s - sum_(j <= s - 2) "merges"_j$. A second bit matrix,
-  $"lands"_(s,f) = "survives"_s and ["finalSlot"_s = f]$, places it, and
-  $"line"_f = sum_s "lands"_(s,f) dot ("packed"_s + "merges"_s)$.
+  not "merges"_(s-1)$ for $s = 0, 1$ (@fig:merge).
++ *Pack again.* Slot $s$ survives if it holds a tile that didn't merge into the
+  slot before it. A surviving tile moves left by the number of merges before it,
+  to $"final"_s = s - sum_(j <= s - 2) "merges"_j$. The bit
+  $"lands"_(s,f) = "survives"_s and ["final"_s = f]$ places it, and
+  $"result"_f = sum_s ("lands"_(s,f) ? "packed"_s + "merges"_s : 0)$.
 
-@tab:example shows these values for one row. The steps also produce, for every
-final slot, the position its tile came from, which the animation uses.
+A merge of two $2^e$ tiles scores $2^(e+1)$: the network adds
+$2^(e+1) dot ("merges"_s and ["packed"_s = e])$ over every slot $s$ and every
+$e = 1, dots, 7$. @fig:line follows one line through these steps, with the
+values from the network.
 
 #figure(
-  table(
-    columns: 5,
-    align: center,
-    table.header[][*0*][*1*][*2*][*3*],
-    [row $r$ (tile)], [1 (2)], [0 (·)], [1 (2)], [1 (2)],
-    [occupied], [1], [0], [1], [1],
-    [tilesBefore], [0], [1], [1], [2],
-    [packed], [1], [1], [1], [0],
-    [merges], [1], [0], [0], [0],
-    [survives], [1], [0], [1], [0],
-    [finalSlot], [0], [1], [1], [2],
-    [line (tile)], [2 (4)], [1 (2)], [0 (·)], [0 (·)],
-  ),
-  caption: [The row 2 · 2 2 slid left. Columns are positions or slots.
-    `packedFrom` has its 1s at $(0,0), (1,2), (2,3)$ and `lands` at $(0,0), (2,1)$.
-    The row scores 4.],
-) <tab:example>
+  image("media/line_slide.svg", width: 62%),
+  caption: [One line, 2 · 2, moved left, with every value read from the
+    network. Solid lines are the 1s of the bit matrices `packedFrom` and `lands`;
+    dashed lines are the pairs that could be 1 for another line. A tile never
+    moves right, so those pairs have no neuron.],
+) <fig:line>
+
+== The expectiminimax player
+
+The search player (`agents.py`) looks 2 moves ahead with expectiminimax
+@russell2021aima. At a MAX node it tries the 4 moves; a move that doesn't change
+the board is skipped. At a CHANCE node the 2 can appear in any of the $n$ empty
+cells, each with probability $1 slash n$. The player finds every outcome by
+running the network, never the rules: it reads $n$ from the network's output,
+then runs the network once for each $k = 0, dots, n - 1$, with
+$s = k dot 2520 slash n$. All states at one level of the tree go through the
+network as one batch. When the search stops, a state is worth
+$100000$ if it is won, 0 if it is lost, and otherwise its score plus its number
+of empty cells. A second player presses a uniformly random arrow.
 
 == Validation
 
-+ *Unit tests of the reference rules.* Edge cases of `slideLine`, e.g.
-  $[2, 2, 2, 2] -> [4, 4]$, and $[4, 2, 2, 0] -> [4, 4]$ rather than $[8]$.
-+ *Exhaustive row test.* Every row of exponents in $0, dots, 17$
-  ($18^4 = 104976$ rows) slid by the network in all 4 directions, compared with
-  `slideLine` on the slid row and the points it scores. We read the network's
-  slid rows from the inspector outputs, before the new tile is spawned.
-+ *Differential testing.* Complete games, from a new game until game over,
-  played by an agent that presses a uniformly random arrow key. The network and
-  `rules.ts` get the same random draws. After every key press we compare the
-  board, score, best score, won bit and game over bit.
-+ *Ranges.* handwired tracks a range for every value in the circuit and checks
-  at every evaluation that the state cells stay inside their declared ranges.
-  We read the largest bound over the game logic's values.
-+ *Cost.* Number of operations and weights, depth (the longest chain of
-  operations from the inputs) and time per key press, compared with the plain
-  rules.
++ *Building blocks*: each block in @tab:gates over its whole input range
+  (bits, or whole numbers 0 to 9).
++ *Every line*: all $8^3 = 512$ lines of exponents $0, dots, 7$, in all 4
+  directions, against the reference `move` and its points.
++ *Random states*: 100,000 random boards with random scores, arrows and
+  random numbers, against the reference.
++ *Every random number*: all 2,520 values of $s$ on 3 boards for each number of
+  empty cells after the move (1 to 8).
++ *Whole games*: games played through the network with the same random numbers
+  as the reference, compared after every move: 200 games in the tests, and the
+  2,000 games of @tab:agents.
++ *The two ways to run the network agree*: neuron by neuron in build order
+  (`trace`), and as packed layers (`run`).
++ *The search*: the player's values on 30 random states, against the same
+  search written directly on the plain rules.
 
 = Results
 
 == Quantitative results
 
-All numbers come from running the code in `game2048/` with Bun 1.4.5 on an
-Apple Silicon laptop, on the CPU.
+All numbers come from `measure.py` (its output is `measurements.txt` in the
+repository), run with Python 3.12 and NumPy on an Apple Silicon laptop.
 
-*Exactness.* Of the 104,976 rows, 971 would merge two $2^17$ tiles into
-$2^18$, which is outside the declared range of a cell (the board can't hold two
-$2^17$ tiles in a real game, see Limitations). The other 104,005 rows were
-checked in all 4 directions, i.e. 416,020 slides, and the network's row and
-points were equal to `slideLine` in every case. In the differential test, the
-network and `rules.ts` agreed after every one of 141,872 key presses in 1,000
-games (seeds 1 to 1,000), each played until game over.
+*Exactness.* Every check of the validation passed with no difference from the
+reference: 2,048 line slides, 100,000 random states, 60,480 random-number
+cases and every move of the 2,200 games.
 
-#figure(
-  table(
-    columns: 2,
-    align: (left, right),
-    table.header[*Check*][*Result*],
-    [Rows slid (104,005 rows $times$ 4 directions)], [416,020],
-    [Rows that differ from `slideLine`], [0],
-    [Games played to game over], [1,000],
-    [Key presses compared], [141,872],
-    [Key presses that differ from `rules.ts`], [0],
-  ),
-  caption: [Exactness checks.],
-) <tab:exact>
-
-*Size and depth.* @tab:cost splits the network by part. The game logic is
-1,976 operations. The animation takes 5,114 more, for 7,090 operations and
-15,563 weights in total. The next board, score and best score are at depth 48,
-and the won and game over bits at depth 52. The slide ends at depth 21. Most of
-the rest is spawning: counting the empty cells, comparing $s dot n$ with the 15
-thresholds and finding the $k$-th empty cell, once for each of the two draws,
-since the second draw reads the board after the first.
+*Size.* The network has 15 inputs, 23 outputs, 559 neurons in 19 ReLU layers, and
+a linear output layer (@tab:size). It also has 1,934 copy neurons, which only
+carry values to later layers. Of its 325,276 weights and biases, 6,877 are not 0.
+One line's slide is 83 neurons over 10 layers. The 3 lines run side by side, in
+the same layers.
 
 #figure(
   table(
     columns: 3,
     align: (left, right, right),
-    table.header[*Part*][*Operations*][*Deepest operation*],
-    [1. read rows in the arrow's order], [82], [2],
-    [2. slide 4 rows], [1,136], [21],
-    [3. write rows back], [180], [27],
-    [3. spawn a tile (two draws)], [399], [48],
-    [3. score, won, game over], [179], [52],
-    [4. animation (springs)], [5,114], [62],
-    [*Total*], [*7,090*], [*62*],
+    table.header[*Part*][*Neurons*][*Layers*],
+    [1. read the lines in the arrow's order], [36], [1],
+    [2. slide the 3 lines], [249], [2–11],
+    [3. write the lines back, "changed"], [64], [12–14],
+    [4. spawn a 2], [145], [1–17],
+    [5. won and game over], [65], [18–19],
+    [*Total*], [*559*], [*19*],
   ),
-  caption: [Operations per part of the network. Depth counts the longest chain
-    of operations from the inputs.],
-) <tab:cost>
+  caption: [Neurons per part of the network, not counting copies. The spawn's
+    threshold neurons on $s$ only read an input, so they sit in layer 1.],
+) <tab:size>
 
-Of the 7,090 operations, 1,575 are affine, 2,554 are ReGLUs, 2,944 are products,
-16 are table reads and 1 is a Boolean operation.
-
-*Ranges.* Every value in the game logic lies within $[-2^24, 2^24]$ by the
-range analysis. The largest bound, exactly $2^24$, is the score's declared
-range. The spring animation does have values without a finite bound in that
-analysis. Its state cells are only checked at runtime.
-
-*Speed.* Over the 141,872 key presses, one key press took 0.27 ms on average
-through the network, including the host and the springs. 200,000 key presses
-through `rules.ts` took 1.0 to 1.1 #sym.mu\s each, so the network is about 250
-times slower on the CPU.
-
-*Random agent.* The scores and largest tiles of the 1,000 random games are in
-@tab:agent. No game reached 2048. The median score was 1,044 (minimum 120,
-maximum 5,156, mean 1,095).
+*Players.* @tab:agents compares the two players over 1,000 games each (seeds 0
+to 999). The expectiminimax player won 436 games (43.6%). Every game it didn't
+win ended with a 64 or a 32 as the largest tile. The random player won none, and
+its largest tile was 64 in 78 games. The search ran the network on 217 states
+per move on average (at most 900), and 1,000 games took 143 seconds.
 
 #figure(
   table(
-    columns: 7,
-    align: right,
-    table.header[*Largest tile*][16][32][64][128][256][512],
-    [*Games*], [2], [67], [390], [462], [77], [2],
+    columns: 3,
+    align: (left, right, right),
+    table.header[][*Random*][*Expectiminimax*],
+    [Games won], [0], [436],
+    [Median score], [188], [600],
+    [Mean score], [184.9], [641.4],
+    [Mean moves per game], [43.0], [70.0],
+    [Largest tile 8 / 16 / 32], [44 / 345 / 533], [0 / 0 / 70],
+    [Largest tile 64 / 128], [78 / 0], [494 / 436],
+    [Moves that differ from `rules.py`], [0], [0],
   ),
-  caption: [Largest tile at game over, over 1,000 games of the random agent.],
-) <tab:agent>
+  caption: [1,000 games per player.],
+) <tab:agents>
 
 == Qualitative results
 
-The game is playable in a browser (`bun run start:2048`). The inspector panel
-beside the board shows one row's slide after each arrow key, read straight from
-the network's own values: `occupied`, `tilesBefore`, `packedFrom`, `packed`,
-`merges`, `survives`, `finalSlot`, `lands` and `line`. The bit matrices are drawn
-as wires from where a tile was to where it goes. Hovering over a value shows the
-JavaScript it stands for and the weighted sum that produced it, e.g. `merges[0]`
-as `relu(filled[1] + equal − 1)`. The panel also shows a bar chart of the
-operations at each depth, coloured by part.
+The game runs in the terminal (`uv run python play.py`). After any move, the
+X key prints the network's own named values for that move, for example:
 
-#figure(
-  image("media/inspector.png"),
-  caption: [The game after a few moves, and the inspector after the last left
-    arrow: row 3 went from 8 8 · · to 16 · · ·. Every value in the panel is read
-    from the network.],
-) <fig:inspector>
+```
+line 2
+  read       1  0  1
+  occupied   1  0  1
+  packed     1  1  0
+  merges     1  0
+  result     2  0  0
+  points    4
+changed 1, empty cells 6, slot 1992, k 4, new 2 in cell 7
+```
+
+These are exponents, so `1 0 1` is the line 2 · 2 and `2 0 0` is 4 · ·. Every
+value printed is read from a neuron (or a weighted sum of neurons) by name;
+nothing is recomputed outside the network. @fig:merge and @fig:line are drawn
+from the network in the same way.
 
 = Discussion
 
 == Limitations
 
-- *No expectimax agent.* The proposal planned an expectimax agent
-  @russell2021aima, which was not built. The games were played by a random
-  agent, which never got past a 512 tile in 1,000 games, so states with
-  large tiles were only covered by the exhaustive row test, not by full games.
-- *Fixed board size.* The network is built for a $4 times 4$ board. Another size
-  means building a new network, which the builder code can do, but we did not
-  test it.
-- *The largest tile.* A cell holds exponents up to 17. Merging two $2^17$ tiles
-  would give an exponent of 18, which the runtime check rejects. A real game
-  can't reach this: making a second $2^17$ tile takes 16 tiles at once
-  ($2^16, dots, 2^3$ and two 4s), which leaves no cell for the first one. The
-  network does not check this itself.
-- *Cost.* The network is much slower than the plain rules on a CPU, since it
-  computes both sides of every choice and every possible move direction.
+- *Copy neurons.* 1,934 of the 2,493 neurons in the layers are copies, and most
+  of the 325,276 weights are 0. Packing the neurons into strict layers is what
+  makes the network a textbook multilayer perceptron, but it is wasteful.
+- *A small game.* The board is $3 times 3$, only 2s appear, and the game ends at
+  128. A larger board means building a larger network, which `game.py` can do,
+  but we didn't test it.
+- *Depth.* 19 layers for one move: the slide ends at layer 11, writing the lines
+  back at layer 14, the spawn at layer 17, and won and game over at layer 19.
+- *The player.* The search looks only 2 moves ahead, with a simple leaf value,
+  and wins 43.6% of games. It was built to use the network, not to play well.
 - *Randomness.* The network can't make random numbers. It depends on the host
-  for its random draws.
+  for them.
 
 == Future work
 
-- Implement the expectimax agent and run the differential test on its games,
-  which reach larger tiles.
+- Residual connections, as in ResNets and transformers, would carry values
+  forward without copy neurons.
 - Write the slide as a RASP program, compile it with Tracr, and compare the
   size, depth and exactness of the two networks.
-- Reduce the depth of the game logic. The second spawn, which only a new game
-  uses, reads the board after the first spawn, so the two spawns run one after
-  the other. A new game could place both tiles from one draw instead.
-- Run the network on the GPU with WebGPU and measure many games at once.
+- Learn part of the player: let the network compute features (empty cells,
+  possible merges, largest tile) and learn only a final linear layer with
+  Q-learning, as with the factored Q-functions of the course's reinforcement
+  learning module.
+- A deeper search, or a better leaf value, and a larger board.
 
 == Implications
 
-The results show that a complete game with randomness and state can be written
-as a fixed network with hand-picked weights, and that it can be checked to be
-exact. The same "compute every case, then pick one with a bit" approach costs
-much more than the plain program, so it is useful when the hardware runs
-fixed lists of matrix operations well (e.g. GPUs and neural accelerators), or
-when one wants a network whose correct explanation is known, as with Tracr.
+A complete game with randomness and state can be written as an ordinary ReLU
+network with hand-picked weights, and checked to be exact. A search player can
+use such a network as its model without ever seeing the rules. Since every neuron
+has a name and a meaning, the network can be read like a program, which is what
+interpretability research tries to do for trained networks.
 
 = Conclusion
 
-Objectives 1, 3 and 4 were met: the rules are a fixed network of 1,976
-operations (7,090 with the animation), with every weight picked by hand, and
-the inspector shows its inner values. Objective 2 was met for every row that
-can occur and for all 141,872 key presses of 1,000 random games. The planned
-expectimax agent was not built.
+All four objectives were met. The rules are an ordinary network of 559 ReLU
+neurons in 19 layers, with every weight picked by hand (objective 1). It agreed
+with the reference rules on every check: every line in every direction, 100,000
+random states, every random number, and every move of 2,200 games (objective 2).
+Every neuron is named, and the terminal game and the figures show the values
+inside it (objective 3). The expectiminimax player uses only the network and
+wins 43.6% of games, against 0% for a random player (objective 4).
 
 = Implementation
 
 The code is on GitHub at
-#link("https://github.com/james-yap/handwired/tree/main/game2048")[github.com/james-yap/handwired],
-in the folder `game2048/`. `README.md` there explains how to run the game
-(`bun run start:2048`) and the tests (`bun test game2048`).
+#link("https://github.com/james-yap/twilight-2048")[github.com/james-yap/twilight-2048].
+`README.md` explains how to play (`uv run python play.py`) and measure
+(`uv run python measure.py`).
 
 #bibliography("refs.bib", title: "References")
