@@ -13,7 +13,8 @@ Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 and NumPy).
 
 ```sh
 uv run python play.py       # play in the terminal
-uv run python measure.py    # the numbers in the report: network size, 1,000 games per agent
+uv run python validate.py   # the network against the plain rules, every line, every random number, 100,000 states
+uv run python measure.py    # the numbers in the report: network size, 1,000 games per player
 ```
 
 In the game, the arrow keys or W A S D move the tiles. X prints the values inside the network for the last move:
@@ -33,6 +34,7 @@ the result, then where the new 2 went.
   does.
 - `play.py`: the terminal game.
 - `measure.py`: the measurements for the report.
+- `validate.py`: the network against `rules.py` on every line, every random number and 100,000 random states.
 
 ## How the network works
 

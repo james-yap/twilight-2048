@@ -144,8 +144,7 @@ network needs no multiplication of two values.
     [`bit ? x : 0`, $0 <= x <= M$], [$"ReLU"(x - M(1 - "bit"))$], [1],
   ),
   caption: [Building blocks. $a, b$ are bits and $x, y, c$ are whole numbers.
-    "Count" is the number of ReLU neurons. Each was tested over its whole input
-    range.],
+    "Count" is the number of ReLU neurons.],
 ) <tab:gates>
 
 The test `x == y` is a "hat": it is 1 at $d = 0$ and 0 at every other whole
@@ -255,32 +254,32 @@ of empty cells. A second player presses a uniformly random arrow.
 
 == Validation
 
-+ *Building blocks*: each block in @tab:gates over its whole input range
-  (bits, or whole numbers 0 to 9).
+Two scripts check the network against the reference rules (`rules.py`), and
+count every case that differs.
+
+`validate.py` runs three checks:
+
 + *Every line*: all $8^3 = 512$ lines of exponents $0, dots, 7$, in all 4
   directions, against the reference `move` and its points.
-+ *Random states*: 100,000 random boards with random scores, arrows and
-  random numbers, against the reference.
 + *Every random number*: all 2,520 values of $s$ on 3 boards for each number of
-  empty cells after the move (1 to 8).
-+ *Whole games*: games played through the network with the same random numbers
-  as the reference, compared after every move: 200 games in the tests, and the
-  2,000 games of @tab:agents.
-+ *The two ways to run the network agree*: neuron by neuron in build order
-  (`trace`), and as packed layers (`run`).
-+ *The search*: the player's values on 30 random states, against the same
-  search written directly on the plain rules.
+  empty cells after the move (1 to 8), so every place a 2 can go is checked.
++ *Random states*: 100,000 random boards with random scores, arrows and
+  random numbers, against everything the network outputs.
+
+`measure.py` plays whole games through the network, 1,000 with each player, and
+compares every move with the reference, given the same random numbers.
 
 = Results
 
 == Quantitative results
 
-All numbers come from `measure.py` (its output is `measurements.txt` in the
-repository), run with Python 3.12 and NumPy on an Apple Silicon laptop.
+All numbers come from `validate.py` and `measure.py` (the output of
+`measure.py` is `measurements.txt` in the repository), run with Python 3.12 and
+NumPy on an Apple Silicon laptop.
 
 *Exactness.* Every check of the validation passed with no difference from the
-reference: 2,048 line slides, 100,000 random states, 60,480 random-number
-cases and every move of the 2,200 games.
+reference: 2,048 line slides, 60,480 random-number cases, 100,000 random states,
+and all 112,991 moves of the 2,000 games.
 
 *Size.* The network has 15 inputs, 23 outputs, 559 neurons in 19 ReLU layers, and
 a linear output layer (@tab:size). It also has 1,934 copy neurons, which only
@@ -389,7 +388,7 @@ interpretability research tries to do for trained networks.
 All four objectives were met. The rules are an ordinary network of 559 ReLU
 neurons in 19 layers, with every weight picked by hand (objective 1). It agreed
 with the reference rules on every check: every line in every direction, 100,000
-random states, every random number, and every move of 2,200 games (objective 2).
+random states, every random number, and every move of 2,000 games (objective 2).
 Every neuron is named, and the terminal game and the figures show the values
 inside it (objective 3). The expectiminimax player uses only the network and
 wins 43.6% of games, against 0% for a random player (objective 4).
@@ -398,7 +397,7 @@ wins 43.6% of games, against 0% for a random player (objective 4).
 
 The code is on GitHub at
 #link("https://github.com/james-yap/twilight-2048")[github.com/james-yap/twilight-2048].
-`README.md` explains how to play (`uv run python play.py`) and measure
-(`uv run python measure.py`).
+`README.md` explains how to play (`uv run python play.py`), validate
+(`uv run python validate.py`) and measure (`uv run python measure.py`).
 
 #bibliography("refs.bib", title: "References")
