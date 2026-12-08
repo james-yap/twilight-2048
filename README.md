@@ -25,7 +25,8 @@ To watch the network in [Gephi](https://gephi.org/), start the game with `uv run
 the whole network, with every neuron's value for that move, to `network.gexf` in the current folder: each neuron is a
 node placed left to right by depth, from the inputs to the outputs, and each edge is a weight. Open it in Gephi, then
 install the Graph Streaming plugin and start its Master Server (Streaming panel). Every later move sends the new
-values to `http://localhost:8080/workspace1`, so the open graph updates in place.
+values to `http://localhost:8080/network` (Gephi names the workspace after the file), so the open graph updates in
+place.
 
 ## Files
 

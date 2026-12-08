@@ -25,7 +25,8 @@ KEYS = {
     "w": "up", "s": "down", "d": "right", "a": "left",
 }
 GEXF_PATH = "network.gexf"
-GEPHI_URL = "http://localhost:8080/workspace1?operation=updateGraph"  # the Graph Streaming plugin's Master Server
+# The Graph Streaming plugin's Master Server. Gephi names the workspace after the file it opened.
+GEPHI_URL = "http://localhost:8080/network?operation=updateGraph"
 
 # For each move: what a line of the network is, and the edge its position 0 is at.
 LINES = {
