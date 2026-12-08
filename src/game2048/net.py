@@ -9,6 +9,7 @@ weights of whatever neuron reads it.
 """
 
 from dataclasses import dataclass
+import xml.etree.ElementTree as ET
 
 import numpy as np
 
@@ -195,6 +196,45 @@ class Network:
     @staticmethod
     def _value(expr, values):
         return sum(w * values[i] for i, w in expr.terms.items()) + expr.const
+
+    def write_gexf(self, values, path):
+        """Writes the network as a graph for Gephi, with each neuron's value from `trace` for one example.
+
+        A node is an input, a neuron or an output; an edge is a weight. A node's x position is its depth, so the
+        graph reads left to right from the inputs to the outputs. Copies are left out: an edge goes straight from
+        the node that computes a value to the node that reads it.
+        """
+        root = ET.Element("gexf", xmlns="http://gexf.net/1.3", version="1.3")
+        root.set("xmlns:viz", "http://gexf.net/1.3/viz")
+        graph = ET.SubElement(root, "graph", defaultedgetype="directed")
+        attributes = ET.SubElement(graph, "attributes", {"class": "node"})
+        ET.SubElement(attributes, "attribute", id="depth", title="depth", type="integer")
+        ET.SubElement(attributes, "attribute", id="value", title="value", type="double")
+        nodes, edges = ET.SubElement(graph, "nodes"), ET.SubElement(graph, "edges")
+
+        rows = {}  # nodes placed so far at each depth, for the y position
+
+        def add_node(node_id, name, depth):
+            row = rows[depth] = rows.get(depth, -1) + 1
+            node = ET.SubElement(nodes, "node", id=node_id, label=name)
+            values_el = ET.SubElement(node, "attvalues")
+            ET.SubElement(values_el, "attvalue", {"for": "depth", "value": str(depth)})
+            ET.SubElement(values_el, "attvalue", {"for": "value", "value": str(values[name])})
+            ET.SubElement(node, "viz:position", x=str(depth * 200), y=str(row * 20), z="0")
+
+        def add_edges(target, expr):
+            for i, w in expr.terms.items():
+                ET.SubElement(edges, "edge", id=str(len(edges)), source=str(i), target=target, weight=str(w))
+
+        for i, node in enumerate(self.nodes):
+            add_node(str(i), node.name, node.depth)
+            if node.expr is not None:
+                add_edges(str(i), node.expr)
+        last = max(node.depth for node in self.nodes) + 1
+        for name, expr in self.outputs.items():
+            add_node(f"out:{name}", name, last)
+            add_edges(f"out:{name}", expr)
+        ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
     def summary(self):
         """Per layer: the number of neurons computed there, and the number of copied values."""

@@ -3,7 +3,8 @@
     uv run play
 
 Arrow keys or W A S D move the tiles. N starts a new game, and Q quits. Under the board, a panel shows what the
-network computed for the last move, read from its neurons.
+network computed for the last move, read from its neurons. E writes the whole network with the values of the last
+move to `last_move.gexf`, a graph file that Gephi opens.
 """
 
 import random
@@ -18,6 +19,7 @@ KEYS = {
     "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left",
     "w": "up", "s": "down", "d": "right", "a": "left",
 }
+EXPORT_PATH = "last_move.gexf"
 
 # For each move: what a line of the network is, and the edge its position 0 is at.
 LINES = {
@@ -77,16 +79,23 @@ def main():
     game = host.Game(rng)
     settings = termios.tcgetattr(sys.stdin)
     tty.setcbreak(sys.stdin)
+    exported = None
     try:
         while True:
             sys.stdout.write("\x1b[2J\x1b[H" + draw(game))
-            sys.stdout.write("\nArrows or WASD to move, N for a new game, Q to quit.\n")
+            sys.stdout.write("\nArrows or WASD to move, N for a new game, E to export the last move, Q to quit.\n")
+            if exported:
+                sys.stdout.write(f"Wrote {exported}, open it in Gephi.\n")
             sys.stdout.flush()
             key = read_key()
+            exported = None
             if key == "q":
                 break
             if key == "n":
                 game = host.Game(rng, game.network)
+            elif key == "e" and game.last_inputs is not None:
+                game.network.write_gexf(game.network.trace(game.last_inputs), EXPORT_PATH)
+                exported = EXPORT_PATH
             elif key in KEYS and not game.over():
                 game.press(KEYS[key])
     finally:

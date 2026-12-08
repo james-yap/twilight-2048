@@ -21,6 +21,10 @@ In the game, the arrow keys or W A S D move the tiles. Under the board, a panel 
 for the last move, read from its neurons: each line of the board as the network read it (position 0 at the edge the
 tiles move toward), packed, merged and placed, with its points, and then where the new 2 went.
 
+E writes the whole network, with every neuron's value for the last move, to `last_move.gexf` in the current folder.
+[Gephi](https://gephi.org/) opens it: each neuron is a node placed left to right by depth, from the inputs to the
+outputs, and each edge is a weight. Gephi's ego network filter shows everything that feeds a chosen neuron.
+
 ## Files
 
 - `proposal/`: the project proposal (`main.typ`, compiled to `main.pdf`).
