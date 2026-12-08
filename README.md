@@ -17,9 +17,9 @@ uv run python validate.py   # the network against the plain rules, every line, e
 uv run python measure.py    # the numbers in the report: network size, 1,000 games per player
 ```
 
-In the game, the arrow keys or W A S D move the tiles. X prints the values inside the network for the last move:
-for each line, the tiles as read in the move's direction, which slots are occupied, the packed line, the merges and
-the result, then where the new 2 went.
+In the game, the arrow keys or W A S D move the tiles. Under the board, a panel shows what the network computed
+for the last move, read from its neurons: each line of the board as the network read it (position 0 at the edge the
+tiles move toward), packed, merged and placed, with its points, and then where the new 2 went.
 
 ## Files, in reading order
 

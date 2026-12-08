@@ -327,24 +327,24 @@ per move on average (at most 900), and 1,000 games took 143 seconds.
 
 == Qualitative results
 
-The game runs in the terminal (`uv run python play.py`). After any move, the
-X key prints the network's own named values for that move, for example:
+The game runs in the terminal (`uv run python play.py`). Under the board, a
+panel shows what the network computed for the last move. For example, for a
+winning move, from a board we set up by hand:
 
 ```
-line 2
-  read       1  0  1
-  occupied   1  0  1
-  packed     1  1  0
-  merges     1  0
-  result     2  0  0
-  points    4
-changed 1, empty cells 6, slot 1992, k 4, new 2 in cell 7
+Last move: left. Each row is read from the left.
+                 read       packed  merges       result  points
+row 0      64  64   ·   64  64   ·  0+1     128   ·   ·     128
+row 1       2   4   2    2   4   2            2   4   2       0
+row 2       4   2   4    4   2   4            4   2   4       0
+
+New 2 in empty cell k = 0 of 2 (slot 482): row 0, column 1.
 ```
 
-These are exponents, so `1 0 1` is the line 2 · 2 and `2 0 0` is 4 · ·. Every
-value printed is read from a neuron (or a weighted sum of neurons) by name;
-nothing is recomputed outside the network. @fig:merge and @fig:line are drawn
-from the network in the same way.
+Each line is shown in the order the network reads it, so every move looks like
+a move to the left. Every value in the panel is read from a neuron (or a
+weighted sum of neurons) by name; nothing is recomputed outside the network.
+@fig:merge and @fig:line are drawn from the network in the same way.
 
 = Discussion
 
@@ -353,9 +353,9 @@ from the network in the same way.
 - *Copy neurons.* 1,934 of the 2,493 neurons in the layers are copies, and most
   of the 325,276 weights are 0. Packing the neurons into strict layers is what
   makes the network a textbook multilayer perceptron, but it is wasteful.
-- *A small game.* The board is $3 times 3$, only 2s appear, and the game ends at
-  128. A larger board means building a larger network, which `game.py` can do,
-  but we didn't test it.
+- *A small game.* The board is $3 times 3$, only 2s appear, and the game ends
+  when a 128 appears. A larger board means building a larger network, which
+  `game.py` can do, but we didn't test it.
 - *Depth.* 19 layers for one move: the slide ends at layer 11, writing the lines
   back at layer 14, the spawn at layer 17, and won and game over at layer 19.
 - *The player.* The search looks only 2 moves ahead, with a simple leaf value,

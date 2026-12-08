@@ -8,7 +8,7 @@ import numpy as np
 
 import game
 import rules
-from rules import CELLS, DIRECTIONS, SLOTS
+from rules import CELLS, DIRECTIONS, SIZE, SLOTS
 
 
 def network_inputs(boards, scores, directions, slots):
@@ -45,7 +45,7 @@ class Game:
         self.score = 0
         self.won = 0
         self.game_over = 0
-        self.last_inputs = None  # the inputs of the last move, for explain()
+        self.last_inputs = None  # the inputs of the last move, for last_move()
 
     def over(self):
         return bool(self.won or self.game_over)
@@ -59,33 +59,34 @@ class Game:
         self.won, self.game_over = out["won"], out["game_over"]
         return out
 
-    def explain(self):
-        """The named values inside the network for the last move, as text."""
+    def last_move(self):
+        """What the network computed for the last move, read from its named values. None before the first move.
+
+        The values are exponents (0 is empty). Each line is in the order the network reads it: position 0 is at
+        the edge the tiles move toward.
+        """
         if self.last_inputs is None:
-            return "No move yet."
+            return None
         values = self.network.trace(self.last_inputs)
-        direction = next(d for d in DIRECTIONS if self.last_inputs[f"key_{d}"] == 1)
 
-        def row(name, count):
-            return " ".join(f"{int(values[f'{name}{i}']):>2}" for i in range(count))
+        def exponents(name, count):
+            return [int(values[f"{name}{i}"]) for i in range(count)]
 
-        lines = [f"Move: {direction}. Each line is read from the edge the tiles move toward."]
-        for line in range(rules.SIZE):
-            prefix = f"line{line}/"
-            lines += [
-                f"line {line}",
-                f"  read      {row(prefix + 'read', 3)}",
-                f"  occupied  {row(prefix + 'occupied', 3)}",
-                f"  packed    {row(prefix + 'packed', 3)}",
-                f"  merges    {row(prefix + 'merges', 2)}",
-                f"  result    {row(prefix + 'line', 3)}",
-                f"  points    {int(values[prefix + 'gain'])}",
-            ]
         spawned = [c for c in range(CELLS) if values.get(f"spawn{c}", 0) == 1]
-        lines += [
-            f"changed {int(values['changed'])}, empty cells {int(values['empty_count'])}, "
-            f"slot {int(self.last_inputs['slot'])}, k {int(values['spawn_k'])}, "
-            + (f"new 2 in cell {spawned[0]}" if spawned else "no new tile"),
-            "Exponents: 0 is empty, e is the tile 2^e.",
-        ]
-        return "\n".join(lines)
+        return {
+            "direction": next(d for d in DIRECTIONS if self.last_inputs[f"key_{d}"] == 1),
+            "lines": [
+                {
+                    "read": exponents(f"line{line}/read", SIZE),
+                    "packed": exponents(f"line{line}/packed", SIZE),
+                    "merges": exponents(f"line{line}/merges", SIZE - 1),
+                    "result": exponents(f"line{line}/line", SIZE),
+                    "points": int(values[f"line{line}/gain"]),
+                }
+                for line in range(SIZE)
+            ],
+            "empty_count": int(values["empty_count"]),
+            "slot": int(self.last_inputs["slot"]),
+            "k": int(values["spawn_k"]),
+            "spawned_cell": spawned[0] if spawned else None,
+        }
