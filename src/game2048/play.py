@@ -89,7 +89,10 @@ def show_in_gephi(game, first):
         return f"Wrote {GEXF_PATH}: open it in Gephi and start the Graph Streaming Master Server."
     body = json.dumps(game.network.gephi_update(values)).encode()
     try:
-        urllib.request.urlopen(urllib.request.Request(GEPHI_URL, data=body, method="POST"), timeout=2).close()
+        # Gephi applies the events one at a time and echoes each one back, so read the whole reply: closing early
+        # breaks its pipe and it stops applying the rest.
+        with urllib.request.urlopen(urllib.request.Request(GEPHI_URL, data=body, method="POST"), timeout=2) as reply:
+            reply.read()
     except OSError as error:  # includes urllib's URLError
         return f"Gephi didn't take the values ({error}). Is the Master Server running at {GEPHI_URL}?"
     return "Sent the values to Gephi."
