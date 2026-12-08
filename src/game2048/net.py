@@ -200,9 +200,9 @@ class Network:
     def write_gexf(self, values, path):
         """Writes the network as a graph for Gephi, with each neuron's value from `trace` for one example.
 
-        A node is an input, a neuron or an output; an edge is a weight. A node's x position is its depth, so the
-        graph reads left to right from the inputs to the outputs. Copies are left out: an edge goes straight from
-        the node that computes a value to the node that reads it.
+        A node is an input, a neuron or an output; an edge is a weight. Copies are left out: an edge goes straight
+        from the node that computes a value to the node that reads it. Each node has its `value` and `active`
+        (1 if the value isn't 0), so Gephi can colour what fired on this example.
         """
         root = ET.Element("gexf", xmlns="http://gexf.net/1.3", version="1.3")
         root.set("xmlns:viz", "http://gexf.net/1.3/viz")
@@ -210,31 +210,27 @@ class Network:
         attributes = ET.SubElement(graph, "attributes", {"class": "node"})
         ET.SubElement(attributes, "attribute", id="depth", title="depth", type="integer")
         ET.SubElement(attributes, "attribute", id="value", title="value", type="double")
+        ET.SubElement(attributes, "attribute", id="active", title="active", type="integer")
         nodes, edges = ET.SubElement(graph, "nodes"), ET.SubElement(graph, "edges")
 
-        rows = {}  # nodes placed so far at each depth, for the y position
-
-        def add_node(node_id, name, depth):
-            row = rows[depth] = rows.get(depth, -1) + 1
+        for node_id, name, depth, expr, x, y in self._graph_layout():
             node = ET.SubElement(nodes, "node", id=node_id, label=name)
-            values_el = ET.SubElement(node, "attvalues")
-            ET.SubElement(values_el, "attvalue", {"for": "depth", "value": str(depth)})
-            ET.SubElement(values_el, "attvalue", {"for": "value", "value": str(values[name])})
-            ET.SubElement(node, "viz:position", x=str(depth * 200), y=str(row * 20), z="0")
-
-        def add_edges(target, expr):
-            for i, w in expr.terms.items():
-                ET.SubElement(edges, "edge", id=str(len(edges)), source=str(i), target=target, weight=str(w))
-
-        for node_id, name, depth, expr in self._graph_nodes():
-            add_node(node_id, name, depth)
-            if expr is not None:
-                add_edges(node_id, expr)
+            attvalues = ET.SubElement(node, "attvalues")
+            for key, value in {"depth": depth, **self._gephi_values(values[name])}.items():
+                ET.SubElement(attvalues, "attvalue", {"for": key, "value": str(value)})
+            ET.SubElement(node, "viz:position", x=str(x), y=str(y), z="0")
+            ET.SubElement(node, "viz:size", value="5")
+            for i, w in (expr.terms if expr is not None else {}).items():
+                ET.SubElement(edges, "edge", id=str(len(edges)), source=str(i), target=node_id, weight=str(w))
         ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
     def gephi_update(self, values):
-        """The same values as a Graph Streaming event for Gephi: change the `value` of every node."""
-        return {"cn": {node_id: {"value": values[name]} for node_id, name, _, _ in self._graph_nodes()}}
+        """The same values as a Graph Streaming event for Gephi: change the `value` and `active` of every node."""
+        return {"cn": {node_id: self._gephi_values(values[name]) for node_id, name, _, _ in self._graph_nodes()}}
+
+    @staticmethod
+    def _gephi_values(value):
+        return {"value": value, "active": int(value != 0)}
 
     def _graph_nodes(self):
         """Every input, neuron and output as (id, name, depth, expr). The outputs sit one past the deepest neuron."""
@@ -243,6 +239,25 @@ class Network:
         last = max(node.depth for node in self.nodes) + 1
         for name, expr in self.outputs.items():
             yield f"out:{name}", name, last, expr
+
+    def _graph_layout(self, column_gap=120, row_gap=20):
+        """Every node as (id, name, depth, expr, x, y): one column per depth, each column centred on y = 0.
+
+        Within a column, a neuron is placed by the mean height of the nodes it reads, so most edges stay short and
+        few cross. The inputs and the outputs keep their order.
+        """
+        columns = {}
+        for entry in self._graph_nodes():
+            columns.setdefault(entry[2], []).append(entry)
+        last = max(columns)
+        heights = {}
+        for depth in sorted(columns):
+            column = columns[depth]
+            if 0 < depth < last:
+                column.sort(key=lambda entry: sum(heights[str(i)] for i in entry[3].terms) / len(entry[3].terms))
+            for row, (node_id, name, _, expr) in enumerate(column):
+                heights[node_id] = (row - (len(column) - 1) / 2) * row_gap
+                yield node_id, name, depth, expr, depth * column_gap, heights[node_id]
 
     def summary(self):
         """Per layer: the number of neurons computed there, and the number of copied values."""

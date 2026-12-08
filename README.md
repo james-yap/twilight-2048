@@ -22,11 +22,12 @@ for the last move, read from its neurons: each line of the board as the network 
 tiles move toward), packed, merged and placed, with its points, and then where the new 2 went.
 
 To watch the network in [Gephi](https://gephi.org/), start the game with `uv run play --gephi`. The first move writes
-the whole network, with every neuron's value for that move, to `network.gexf` in the current folder: each neuron is a
-node placed left to right by depth, from the inputs to the outputs, and each edge is a weight. Open it in Gephi, then
-install the Graph Streaming plugin and start its Master Server (Streaming panel). Every later move sends the new
-values to `http://localhost:8080/network` (Gephi names the workspace after the file), so the open graph updates in
-place.
+the whole network to `network.gexf` in the current folder: each neuron is a node in one column per depth, from the
+inputs on the left to the outputs on the right, and each edge is a weight. Each node has its `value` for the move and
+`active` (1 if the value isn't 0). Open the file in Gephi, colour the nodes by Appearance, Partition, `active`, and
+turn on auto-apply. Then install the Graph Streaming plugin and start its Master Server (Streaming panel). Every later
+move sends the new values to `http://localhost:8080/network` (Gephi names the workspace after the file), so the
+colours show what fired on each move.
 
 ## Files
 
