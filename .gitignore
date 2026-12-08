@@ -3,4 +3,4 @@ AGENTS.local.md
 .venv/
 __pycache__/
 .pytest_cache/
-last_move.gexf
+*.gexf

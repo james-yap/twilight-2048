@@ -1,16 +1,21 @@
 """Play the game in the terminal. Every move is computed by the network.
 
-    uv run play
+    uv run play [--gephi]
 
 Arrow keys or W A S D move the tiles. N starts a new game, and Q quits. Under the board, a panel shows what the
-network computed for the last move, read from its neurons. E writes the whole network with the values of the last
-move to `last_move.gexf`, a graph file that Gephi opens.
+network computed for the last move, read from its neurons.
+
+With --gephi, the first move writes the whole network with its values to `network.gexf`, a graph file that Gephi
+opens. Every later move sends the new values to Gephi's Graph Streaming plugin, so the open graph updates in place.
 """
 
+import argparse
+import json
 import random
 import sys
 import termios
 import tty
+import urllib.request
 
 from game2048 import host
 from game2048.rules import SIZE
@@ -19,7 +24,8 @@ KEYS = {
     "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left",
     "w": "up", "s": "down", "d": "right", "a": "left",
 }
-EXPORT_PATH = "last_move.gexf"
+GEXF_PATH = "network.gexf"
+GEPHI_URL = "http://localhost:8080/workspace1?operation=updateGraph"  # the Graph Streaming plugin's Master Server
 
 # For each move: what a line of the network is, and the edge its position 0 is at.
 LINES = {
@@ -74,30 +80,49 @@ def read_key():
     return key.lower()
 
 
+def show_in_gephi(game, first):
+    """Writes the graph file on the first move, and streams the values to Gephi after that. Returns a status line."""
+    values = game.network.trace(game.last_inputs)
+    if first:
+        game.network.write_gexf(values, GEXF_PATH)
+        return f"Wrote {GEXF_PATH}: open it in Gephi and start the Graph Streaming Master Server."
+    body = json.dumps(game.network.gephi_update(values)).encode()
+    try:
+        urllib.request.urlopen(urllib.request.Request(GEPHI_URL, data=body, method="POST"), timeout=2).close()
+    except OSError as error:  # includes urllib's URLError
+        return f"Gephi didn't take the values ({error}). Is the Master Server running at {GEPHI_URL}?"
+    return "Sent the values to Gephi."
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Play the game in the terminal.")
+    parser.add_argument(
+        "--gephi",
+        action="store_true",
+        help=f"show the network in Gephi: the first move writes {GEXF_PATH}, later moves stream the new values",
+    )
+    args = parser.parse_args()
     rng = random.Random()
     game = host.Game(rng)
     settings = termios.tcgetattr(sys.stdin)
     tty.setcbreak(sys.stdin)
-    exported = None
+    gephi_status = None  # None until the first move with --gephi
     try:
         while True:
             sys.stdout.write("\x1b[2J\x1b[H" + draw(game))
-            sys.stdout.write("\nArrows or WASD to move, N for a new game, E to export the last move, Q to quit.\n")
-            if exported:
-                sys.stdout.write(f"Wrote {exported}, open it in Gephi.\n")
+            sys.stdout.write("\nArrows or WASD to move, N for a new game, Q to quit.\n")
+            if gephi_status:
+                sys.stdout.write(gephi_status + "\n")
             sys.stdout.flush()
             key = read_key()
-            exported = None
             if key == "q":
                 break
             if key == "n":
                 game = host.Game(rng, game.network)
-            elif key == "e" and game.last_inputs is not None:
-                game.network.write_gexf(game.network.trace(game.last_inputs), EXPORT_PATH)
-                exported = EXPORT_PATH
             elif key in KEYS and not game.over():
                 game.press(KEYS[key])
+                if args.gephi:
+                    gephi_status = show_in_gephi(game, first=gephi_status is None)
     finally:
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, settings)
 

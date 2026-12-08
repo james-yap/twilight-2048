@@ -226,15 +226,23 @@ class Network:
             for i, w in expr.terms.items():
                 ET.SubElement(edges, "edge", id=str(len(edges)), source=str(i), target=target, weight=str(w))
 
+        for node_id, name, depth, expr in self._graph_nodes():
+            add_node(node_id, name, depth)
+            if expr is not None:
+                add_edges(node_id, expr)
+        ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+
+    def gephi_update(self, values):
+        """The same values as a Graph Streaming event for Gephi: change the `value` of every node."""
+        return {"cn": {node_id: {"value": values[name]} for node_id, name, _, _ in self._graph_nodes()}}
+
+    def _graph_nodes(self):
+        """Every input, neuron and output as (id, name, depth, expr). The outputs sit one past the deepest neuron."""
         for i, node in enumerate(self.nodes):
-            add_node(str(i), node.name, node.depth)
-            if node.expr is not None:
-                add_edges(str(i), node.expr)
+            yield str(i), node.name, node.depth, node.expr
         last = max(node.depth for node in self.nodes) + 1
         for name, expr in self.outputs.items():
-            add_node(f"out:{name}", name, last)
-            add_edges(f"out:{name}", expr)
-        ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+            yield f"out:{name}", name, last, expr
 
     def summary(self):
         """Per layer: the number of neurons computed there, and the number of copied values."""
