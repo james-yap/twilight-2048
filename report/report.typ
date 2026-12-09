@@ -346,6 +346,22 @@ a move to the left. Every value in the panel is read from a neuron (or a
 weighted sum of neurons) by name; nothing is recomputed outside the network.
 @fig:merge and @fig:line are drawn from the network in the same way.
 
+The whole network can also be viewed while playing (`uv run play --gephi`).
+Each neuron is drawn as a node in the graph tool Gephi, one column per layer,
+and after every move the nodes that fired are coloured green
+(@fig:gephi). Zooming in on one neuron shows which neurons feed it.
+
+#figure(
+  grid(
+    columns: 2,
+    gutter: 6pt,
+    image("media/gephi_overview.png"),
+    image("media/gephi_zoom.png"),
+  ),
+  caption: [The network in Gephi after one move: the whole network (left) and
+    the neurons that feed `can_move` (right). Green neurons are not 0.],
+) <fig:gephi>
+
 = Discussion
 
 == Limitations
