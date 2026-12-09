@@ -274,7 +274,7 @@ compares every move with the reference, given the same random numbers.
 == Quantitative results
 
 All numbers come from `validate.py` and `measure.py` (the output of
-`measure.py` is `measurements.txt` in the repository), run with Python 3.12 and
+`measure.py` is `measurements.txt` in the repository), run with Python 3.13 and
 NumPy on an Apple Silicon laptop.
 
 *Exactness.* Every check of the validation passed with no difference from the
@@ -307,7 +307,7 @@ the same layers.
 to 999). The expectiminimax player won 436 games (43.6%). Every game it didn't
 win ended with a 64 or a 32 as the largest tile. The random player won none, and
 its largest tile was 64 in 78 games. The search ran the network on 217 states
-per move on average (at most 900), and 1,000 games took 143 seconds.
+per move on average (at most 900), and 1,000 games took 147 seconds.
 
 #figure(
   table(
@@ -327,7 +327,7 @@ per move on average (at most 900), and 1,000 games took 143 seconds.
 
 == Qualitative results
 
-The game runs in the terminal (`uv run python play.py`). Under the board, a
+The game runs in the terminal (`uv run play`). Under the board, a
 panel shows what the network computed for the last move. For example, for a
 winning move, from a board we set up by hand:
 
@@ -397,7 +397,7 @@ wins 43.6% of games, against 0% for a random player (objective 4).
 
 The code is on GitHub at
 #link("https://github.com/james-yap/twilight-2048")[github.com/james-yap/twilight-2048].
-`README.md` explains how to play (`uv run python play.py`), validate
-(`uv run python validate.py`) and measure (`uv run python measure.py`).
+`README.md` explains how to play (`uv run play`), validate (`uv run validate`)
+and measure (`uv run measure`). The code is in `src/game2048/`.
 
 #bibliography("refs.bib", title: "References")

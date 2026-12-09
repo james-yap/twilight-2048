@@ -6,9 +6,9 @@ slot for each move and starts new games, but it never applies a rule itself.
 
 import numpy as np
 
-import game
-import rules
-from rules import CELLS, DIRECTIONS, SIZE, SLOTS
+from game2048 import game
+from game2048 import rules
+from game2048.rules import CELLS, DIRECTIONS, SIZE, SLOTS
 
 
 def network_inputs(boards, scores, directions, slots):

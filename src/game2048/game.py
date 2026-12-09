@@ -12,9 +12,9 @@ The network has four parts:
 4. Spawn a 2 in a random empty cell (if the move changed the board), and compute the score, won and game over.
 """
 
-from gates import and_, at_least, equal, gate, nonzero, not_, or_
-from net import Builder
-from rules import CELLS, DIRECTIONS, SIZE, SLOTS, WIN_EXPONENT, line_cell
+from game2048.gates import and_, at_least, equal, gate, nonzero, not_, or_
+from game2048.net import Builder
+from game2048.rules import CELLS, DIRECTIONS, SIZE, SLOTS, WIN_EXPONENT, line_cell
 
 # The largest exponent a value can have inside the network. Inputs are at most WIN_EXPONENT (the game ends there),
 # and a merge adds 1.

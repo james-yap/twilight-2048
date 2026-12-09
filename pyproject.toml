@@ -1,7 +1,21 @@
 [project]
-name = "twilight-2048"
+name = "game2048"
 version = "0.1.0"
-requires-python = ">=3.12"
+description = "A small version of 2048 whose rules are computed by a ReLU network with hand-picked weights."
+readme = "README.md"
+authors = [
+    { name = "James Yap", email = "contact@jamesyap.org" }
+]
+requires-python = ">=3.13"
 dependencies = [
     "numpy>=2.5.5",
 ]
+
+[project.scripts]
+play = "game2048.play:main"
+validate = "game2048.validate:main"
+measure = "game2048.measure:main"
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"

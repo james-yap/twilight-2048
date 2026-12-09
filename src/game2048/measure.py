@@ -1,6 +1,6 @@
 """Prints the numbers used in the report: the network's size, and games played by both agents.
 
-    uv run python measure.py [games]
+    uv run measure [games]
 
 Every move of every game is also checked against the plain rules (rules.py).
 """
@@ -11,10 +11,10 @@ import statistics
 import sys
 import time
 
-import agents
-import game
-import host
-import rules
+from game2048 import agents
+from game2048 import game
+from game2048 import host
+from game2048 import rules
 
 PARTS = [
     ("1. read lines in the arrow's order", lambda n: n.startswith("read/")),

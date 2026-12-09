@@ -1,6 +1,6 @@
 """Checks that the network computes exactly the rules in rules.py.
 
-    uv run python validate.py
+    uv run validate
 
 1. Every line of exponents 0..7, in all 4 directions: the board after the move and the points.
 2. Every random number 0..2519, on 3 boards for each number of empty cells after the move (1 to 8): where the new
@@ -14,10 +14,10 @@ import itertools
 import random
 import sys
 
-import game
-import host
-import rules
-from rules import CELLS, DIRECTIONS, SIZE, SLOTS
+from game2048 import game
+from game2048 import host
+from game2048 import rules
+from game2048.rules import CELLS, DIRECTIONS, SIZE, SLOTS
 
 
 def differences(network, boards, scores, directions, slots):

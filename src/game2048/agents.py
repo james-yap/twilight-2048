@@ -8,8 +8,8 @@
 
 from dataclasses import dataclass
 
-import host
-from rules import DIRECTIONS, SLOTS
+from game2048 import host
+from game2048.rules import DIRECTIONS, SLOTS
 
 WIN_VALUE = 100_000  # more than any score the game can reach before the 128 appears
 

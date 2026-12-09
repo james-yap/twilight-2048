@@ -1,6 +1,6 @@
 """Play the game in the terminal. Every move is computed by the network.
 
-    uv run python play.py
+    uv run play
 
 Arrow keys or W A S D move the tiles. N starts a new game, and Q quits. Under the board, a panel shows what the
 network computed for the last move, read from its neurons.
@@ -11,8 +11,8 @@ import sys
 import termios
 import tty
 
-import host
-from rules import SIZE
+from game2048 import host
+from game2048.rules import SIZE
 
 KEYS = {
     "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left",
