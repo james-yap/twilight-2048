@@ -207,6 +207,39 @@ The network (`game.py`) has five parts:
 + *Won and game over.* Won is "some cell $>= 7$". Game over is "no cell is
   empty and no two neighbours are equal".
 
+== The first layer as a matrix <sec:layer1>
+
+One move's inputs form a column vector $x_0$ of 15 numbers, and layer 1 is
+$x_1 = "ReLU"(W_1 x_0 + b_1)$ with a $104 times 15$ matrix $W_1$. Grouping the
+rows by part and the columns by input gives
+$ x_0 = mat(bold(b); "score"; bold(k); s), quad
+  W_1 = mat(P, 0, 8K, 0; 0, 0, 0, bold(1)_54; I_9, 0, 0, 0; 0, 1, 0, 0; 0, 0, I_4, 0), quad
+  W_1 x_0 + b_1 = mat(P bold(b) + 8 K bold(k) - 8; s - (c_j - 1) "and" s - c_j; bold(b); "score"; bold(k)) $
+where $bold(b)$ holds the 9 exponents, $bold(k)$ the 4 arrow bits, and the
+row groups are 36 read neurons, 54 threshold neurons, and 14 copies.
+
+- *Read neurons (part 1).* $P$ and $K$ are 0/1 matrices with one 1 per row: $P$
+  picks the cell a neuron reads and $K$ its arrow. Each neuron is
+  $"ReLU"(b_i + 8 k_d - 8)$, which is `key ? cell : 0` with $M = 8$: it is $b_i$
+  when arrow $d$ is pressed, and 0 otherwise since $b_i <= 7$.
+- *Threshold neurons (part 4).* Each of the 27 thresholds $c_j$ gets the pair
+  $"ReLU"(s - c_j + 1)$ and $"ReLU"(s - c_j)$; layer 2 subtracts them to get
+  $[s >= c_j]$.
+- *Copies* pass the board, score and arrow bits on to later layers.
+
+For example, with the top row $2 dot 2$, a 4 in the centre, the left arrow and
+$s = 1000$, the input is $x_0 = (1, 0, 1, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1000)^top$.
+The neuron reading line 0, slot 0 for the left arrow gives
+$"ReLU"(1 + 8 - 8) = 1$, the one for the right arrow gives
+$"ReLU"(1 + 0 - 8) = 0$, and the threshold pair for $c = 840$ gives $161$ and
+$160$, so $[s >= 840] = 1$. Only 140 of the 1,560 entries of $W_1$ are not 0.
+
+The search player evaluates many states at once: their vectors are the
+columns of a $15 times B$ matrix $X_0$, and each layer is one matrix product
+$X_L = "ReLU"(W_L X_(L-1) + b_L bold(1)^top)$. A forward pass is therefore 20
+matrix products, one per layer. In @fig:gephi, the edges between two
+neighbouring columns of neurons are the nonzero entries of one $W_L$.
+
 == Sliding one line <sec:slide>
 
 The reference `slide_line` removes the empty cells, merges equal neighbours in a
