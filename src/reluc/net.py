@@ -221,21 +221,35 @@ class Network:
         root = ET.Element("gexf", xmlns="http://gexf.net/1.3", version="1.3")
         root.set("xmlns:viz", "http://gexf.net/1.3/viz")
         graph = ET.SubElement(root, "graph", defaultedgetype="directed")
-        attributes = ET.SubElement(graph, "attributes", {"class": "node"})
-        ET.SubElement(attributes, "attribute", id="depth", title="depth", type="integer")
-        ET.SubElement(attributes, "attribute", id="value", title="value", type="double")
-        ET.SubElement(attributes, "attribute", id="active", title="active", type="integer")
+        node_attrs = ET.SubElement(graph, "attributes", {"class": "node"})
+        ET.SubElement(node_attrs, "attribute", id="depth", title="depth", type="integer")
+        ET.SubElement(node_attrs, "attribute", id="bias", title="bias", type="double")
+        ET.SubElement(node_attrs, "attribute", id="value", title="value", type="double")
+        ET.SubElement(node_attrs, "attribute", id="active", title="active", type="integer")
+        edge_attrs = ET.SubElement(graph, "attributes", {"class": "edge"})
+        ET.SubElement(edge_attrs, "attribute", id="w", title="w", type="double")
         nodes, edges = ET.SubElement(graph, "nodes"), ET.SubElement(graph, "edges")
 
         for node_id, name, depth, expr, x, y in self._graph_layout():
+            bias = expr.const if expr is not None else 0.0
             node = ET.SubElement(nodes, "node", id=node_id, label=name)
             attvalues = ET.SubElement(node, "attvalues")
-            for key, value in {"depth": depth, **self._gephi_values(values[node_id])}.items():
+            for key, value in {"depth": depth, "bias": bias, **self._gephi_values(values[node_id])}.items():
                 ET.SubElement(attvalues, "attvalue", {"for": key, "value": str(value)})
             ET.SubElement(node, "viz:position", x=str(x), y=str(y), z="0")
             ET.SubElement(node, "viz:size", value="5")
             for i, w in (expr.terms if expr is not None else {}).items():
-                ET.SubElement(edges, "edge", id=str(len(edges)), source=str(i), target=node_id, weight=str(w))
+                edge = ET.SubElement(
+                    edges,
+                    "edge",
+                    id=str(len(edges)),
+                    source=str(i),
+                    target=node_id,
+                    label=f"{w:+g}",
+                    weight=str(abs(w)),
+                )
+                edge_vals = ET.SubElement(edge, "attvalues")
+                ET.SubElement(edge_vals, "attvalue", {"for": "w", "value": str(w)})
         ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
     def gephi_update(self, inputs: dict[str, float]) -> dict:
