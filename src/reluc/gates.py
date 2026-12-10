@@ -101,7 +101,7 @@ def or_(b: Builder, *bits: Val, name: str = "or") -> Val:
     if len(live) == 1:
         return live[0]
     total = sum((x.expr for x in live), start=Expr())
-    return Val(1 - b.relu(1 - total, name), 0, 1)
+    return Val(1 - b.relu(1 - total, f"not({name})"), 0, 1)
 
 
 def at_least(b: Builder, x: Val, y: Val, name: str = "ge") -> Val:
@@ -116,8 +116,14 @@ def at_least(b: Builder, x: Val, y: Val, name: str = "ge") -> Val:
         return Val(b.relu(d.expr + 1, name), 0, 1)
     if d.lo >= -1:
         # d >= -1 always, so d >= 0 iff d != -1: 1 - relu(-d) is 0 at d = -1 and 1 for d >= 0.
-        return Val(1 - b.relu(-d.expr, name), 0, 1)
-    return Val(b.relu(d.expr + 1, f"{name}+1") - b.relu(d.expr, name), 0, 1)
+        return Val(1 - b.relu(-d.expr, f"not({name})"), 0, 1)
+    return Val(b.relu(d.expr + 1, f"step+({name})") - b.relu(d.expr, f"step0({name})"), 0, 1)
+
+
+def _relu_shift_name(lhs: str, shift: int) -> str:
+    if shift == 0:
+        return f"relu({lhs})"
+    return f"relu({lhs}-{shift})" if shift > 0 else f"relu({lhs}+{-shift})"
 
 
 def equal(b: Builder, x: Val, y: Val, name: str = "eq") -> Val:
@@ -133,8 +139,16 @@ def equal(b: Builder, x: Val, y: Val, name: str = "eq") -> Val:
     if d.hi <= 0:
         # d <= 0 always, so d == 0 iff relu(1 + d) == 1 (1 neuron).
         return Val(b.relu(1 + d.expr, name), 0, 1)
+    if y.is_const and "==" in name:
+        lhs = name.split("==", 1)[0]
+        c = y.const_value
+        n_plus = _relu_shift_name(lhs, c - 1)
+        n_mid = _relu_shift_name(lhs, c)
+        n_minus = _relu_shift_name(lhs, c + 1)
+    else:
+        n_plus, n_mid, n_minus = f"hat+({name})", f"hat0({name})", f"hat-({name})"
     return Val(
-        b.relu(d.expr + 1, f"{name}+1") - 2 * b.relu(d.expr, name) + b.relu(d.expr - 1, f"{name}-1"),
+        b.relu(d.expr + 1, n_plus) - 2 * b.relu(d.expr, n_mid) + b.relu(d.expr - 1, n_minus),
         0,
         1,
     )
@@ -142,12 +156,14 @@ def equal(b: Builder, x: Val, y: Val, name: str = "eq") -> Val:
 
 def not_equal(b: Builder, x: Val, y: Val, name: str = "ne") -> Val:
     """Integer `x != y`: `1 - (x == y)`."""
-    return not_(equal(b, x, y, name))
+    inner = name.replace("!=", "==", 1) if "!=" in name else f"not({name})"
+    return not_(equal(b, x, y, inner))
 
 
 def less_than(b: Builder, x: Val, y: Val, name: str = "lt") -> Val:
     """Integer `x < y`: `1 - (x >= y)`."""
-    return not_(at_least(b, x, y, name))
+    inner = name.replace("<", ">=", 1) if "<" in name and "<=" not in name else f"not({name})"
+    return not_(at_least(b, x, y, inner))
 
 
 def less_equal(b: Builder, x: Val, y: Val, name: str = "le") -> Val:
@@ -157,7 +173,8 @@ def less_equal(b: Builder, x: Val, y: Val, name: str = "le") -> Val:
 
 def greater_than(b: Builder, x: Val, y: Val, name: str = "gt") -> Val:
     """Integer `x > y`: `1 - (y >= x)`."""
-    return not_(at_least(b, y, x, name))
+    inner = name.replace(">", "<=", 1) if ">" in name and ">=" not in name else f"not({name})"
+    return not_(at_least(b, y, x, inner))
 
 
 def gate(b: Builder, bit: Val, x: Val, name: str = "gate") -> Val:

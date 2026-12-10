@@ -519,7 +519,7 @@ class _Compiler:
             terms = []
             for k, elem in enumerate(arr):
                 is_k = equal(self.b, idx, Val.const(k), name=f"{idx_label}=={k}")
-                terms.append(gate(self.b, is_k, elem, name=f"{arr_label}[{k}]"))
+                terms.append(gate(self.b, is_k, elem, name=f"read/{arr_label}[{k}]"))
             expr = sum((t.expr for t in terms), start=Expr())
             return Val(expr, min(x.lo for x in arr), max(x.hi for x in arr))
 
