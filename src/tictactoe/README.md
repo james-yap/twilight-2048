@@ -17,7 +17,7 @@ uv run ttt-validate      # exhaustive check over all 5,478 reachable states and 
 uv run ttt-docs          # regenerate docs/reluc.html from the live compiled AST and network
 ```
 
-In the game, press keys `1`–`9` to place `X`, `N` for a new game, and `Q` to quit.
+In the game, press keys `0`–`8` to place `X`, `N` for a new game, and `Q` to quit.
 
 To watch the network in [Gephi](https://gephi.org/), start the game with `uv run ttt-play --gephi`. The first move
 writes the network to `tictactoe.gexf` in the repo root: each input, neuron and output is a node in one column per

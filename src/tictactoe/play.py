@@ -3,7 +3,7 @@
     uv run ttt-play [--gephi]
 
 Every move — both yours (X) and the computer's (O) — is computed exclusively by the
-compiled ReLU neural network. Press 1-9 to place X, N for a new game, Q to quit.
+compiled ReLU neural network. Press 0-8 to place X, N for a new game, Q to quit.
 
 With --gephi, the first move writes the network to `tictactoe.gexf` for Gephi. Every
 later move streams updated `value` and `active` attributes to Gephi's Graph Streaming
@@ -27,11 +27,11 @@ GEPHI_URL = "http://localhost:8080/tictactoe?operation=updateGraph"
 
 
 def render_board(board: list[int]) -> list[str]:
-    """Render the 3x3 board beside a 1-9 key map."""
+    """Render the 3x3 board beside a 0-8 key map."""
     lines = []
     for r in range(3):
         cells = "  ".join(MARKS[board[r * 3 + c]] for c in range(3))
-        keys = "  ".join(str(r * 3 + c + 1) for c in range(3))
+        keys = "  ".join(str(r * 3 + c) for c in range(3))
         lines.append(f"  {cells}        {keys}")
     return lines
 
@@ -60,7 +60,7 @@ def render_screen(
     if last_info:
         lines.append(last_info)
     lines.append("")
-    lines.append("Keys 1-9 to move, N for a new game, Q to quit.")
+    lines.append("Keys 0-8 to move, N for a new game, Q to quit.")
     if gephi_status:
         lines.append(gephi_status)
     return "\n".join(lines) + "\n"
@@ -92,9 +92,9 @@ def summarize_move(compiled, actor: str, move: int, flat_inputs: dict[str, float
     total_neurons = sum(1 for n in compiled.network.nodes if n.expr is not None)
     row, col = divmod(move, 3)
     if not result["legal"]:
-        return f"Network rejected {actor} move {move + 1} (row {row}, col {col}): square occupied."
+        return f"Network rejected {actor} move {move} (row {row}, col {col}): square occupied."
     return (
-        f"Last move: {actor} -> square {move + 1} (row {row}, col {col}) | "
+        f"Last move: {actor} -> square {move} (row {row}, col {col}) | "
         f"{active_neurons}/{total_neurons} neurons active"
     )
 
@@ -135,8 +135,8 @@ def main():
             if key == "n":
                 board, player, winner, draw, game_over, last_info = new_state()
                 continue
-            if key in "123456789" and not game_over and player == 1:
-                move = int(key) - 1
+            if key in "012345678" and not game_over and player == 1:
+                move = int(key)
                 flat = compiled.pack_one(board=board, player=player, move=move)
                 res = compiled.call(board=board, player=player, move=move)
                 last_info = summarize_move(compiled, "X", move, flat, res)
