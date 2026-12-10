@@ -83,11 +83,10 @@ def read_key():
 
 def show_in_gephi(game, first):
     """Writes the graph file on the first move, and streams the values to Gephi after that. Returns a status line."""
-    values = game.network.trace(game.last_inputs)
     if first:
-        game.network.write_gexf(values, GEXF_PATH)
+        game.network.write_gexf(game.last_inputs, GEXF_PATH)
         return f"Wrote {GEXF_PATH}: open it in Gephi and start the Graph Streaming Master Server."
-    body = json.dumps(game.network.gephi_update(values)).encode()
+    body = json.dumps(game.network.gephi_update(game.last_inputs)).encode()
     try:
         # Gephi applies the events one at a time and echoes each one back, so read the whole reply: closing early
         # breaks its pipe and it stops applying the rest.

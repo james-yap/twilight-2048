@@ -176,34 +176,47 @@ class Network:
         out = self.output_weights @ x + self.output_biases[:, None]
         return dict(zip(self.output_names, out))
 
-    def trace(self, inputs):
-        """Evaluates every neuron one by one, in the order they were built, for one example.
-
-        Returns the value of every neuron and every label by name. This is the slow, readable way to run the
-        network, and it gives the same values as `run`.
-        """
+    def _eval(self, inputs):
+        """Evaluates every node one by one, in the order they were built, for one example."""
         values = []
         for node in self.nodes:
             if node.expr is None:
                 values.append(float(inputs[node.name]))
             else:
                 values.append(max(0.0, self._value(node.expr, values)))
+        return values
+
+    def trace(self, inputs):
+        """Evaluates every neuron one by one, in the order they were built, for one example.
+
+        Returns the value of every neuron, label and output by name (outputs win when a name is shared). This is
+        the slow, readable way to run the network, and it gives the same values as `run`.
+        """
+        values = self._eval(inputs)
         named = {node.name: value for node, value in zip(self.nodes, values)}
         named.update({name: self._value(expr, values) for name, expr in self.labels.items()})
         named.update({name: self._value(expr, values) for name, expr in self.outputs.items()})
         return named
 
+    def _graph_values(self, inputs):
+        """Every graph node's value keyed by its graph id, keeping inputs, neurons and outputs distinct."""
+        values = self._eval(inputs)
+        by_id = {str(i): value for i, value in enumerate(values)}
+        by_id.update({f"out:{name}": self._value(expr, values) for name, expr in self.outputs.items()})
+        return by_id
+
     @staticmethod
     def _value(expr, values):
         return sum(w * values[i] for i, w in expr.terms.items()) + expr.const
 
-    def write_gexf(self, values, path):
-        """Writes the network as a graph for Gephi, with each neuron's value from `trace` for one example.
+    def write_gexf(self, inputs, path):
+        """Writes the network as a graph for Gephi, with each node's value for one example.
 
         A node is an input, a neuron or an output; an edge is a weight. Copies are left out: an edge goes straight
         from the node that computes a value to the node that reads it. Each node has its `value` and `active`
         (1 if the value isn't 0), so Gephi can colour what fired on this example.
         """
+        values = self._graph_values(inputs)
         root = ET.Element("gexf", xmlns="http://gexf.net/1.3", version="1.3")
         root.set("xmlns:viz", "http://gexf.net/1.3/viz")
         graph = ET.SubElement(root, "graph", defaultedgetype="directed")
@@ -216,7 +229,7 @@ class Network:
         for node_id, name, depth, expr, x, y in self._graph_layout():
             node = ET.SubElement(nodes, "node", id=node_id, label=name)
             attvalues = ET.SubElement(node, "attvalues")
-            for key, value in {"depth": depth, **self._gephi_values(values[name])}.items():
+            for key, value in {"depth": depth, **self._gephi_values(values[node_id])}.items():
                 ET.SubElement(attvalues, "attvalue", {"for": key, "value": str(value)})
             ET.SubElement(node, "viz:position", x=str(x), y=str(y), z="0")
             ET.SubElement(node, "viz:size", value="5")
@@ -224,9 +237,9 @@ class Network:
                 ET.SubElement(edges, "edge", id=str(len(edges)), source=str(i), target=node_id, weight=str(w))
         ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
-    def gephi_update(self, values):
+    def gephi_update(self, inputs):
         """The same values as a Graph Streaming event for Gephi: change the `value` and `active` of every node."""
-        return {"cn": {node_id: self._gephi_values(values[name]) for node_id, name, _, _ in self._graph_nodes()}}
+        return {"cn": {node_id: self._gephi_values(value) for node_id, value in self._graph_values(inputs).items()}}
 
     @staticmethod
     def _gephi_values(value):
