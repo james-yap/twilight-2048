@@ -215,9 +215,12 @@ class Network:
     def _value(expr: Expr, values: list[float]) -> float:
         return sum(w * values[i] for i, w in expr.terms.items()) + expr.const
 
-    def write_gexf(self, inputs: dict[str, float], path: str) -> None:
-        """Write the DAG as a GEXF graph for Gephi (copy neurons omitted for readability)."""
-        values = self._graph_values(inputs)
+    def write_gexf(self, inputs: dict[str, float] | None, path: str) -> None:
+        """Write the DAG as a GEXF graph for Gephi (copy neurons omitted for readability).
+
+        If `inputs` is None, every node starts with value=0 and active=0.
+        """
+        values = self._graph_values(inputs) if inputs is not None else {}
         root = ET.Element("gexf", xmlns="http://gexf.net/1.3", version="1.3")
         root.set("xmlns:viz", "http://gexf.net/1.3/viz")
         graph = ET.SubElement(root, "graph", defaultedgetype="directed")
@@ -234,7 +237,7 @@ class Network:
             bias = expr.const if expr is not None else 0.0
             node = ET.SubElement(nodes, "node", id=node_id, label=name)
             attvalues = ET.SubElement(node, "attvalues")
-            for key, value in {"depth": depth, "bias": bias, **self._gephi_values(values[node_id])}.items():
+            for key, value in {"depth": depth, "bias": bias, **self._gephi_values(values.get(node_id, 0.0))}.items():
                 ET.SubElement(attvalues, "attvalue", {"for": key, "value": str(value)})
             ET.SubElement(node, "viz:position", x=str(x), y=str(y), z="0")
             ET.SubElement(node, "viz:size", value="5")

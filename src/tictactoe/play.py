@@ -5,9 +5,9 @@
 Every move — both yours (X) and the computer's (O) — is computed exclusively by the
 compiled ReLU neural network. Press 0-8 to place X, N for a new game, Q to quit.
 
-With --gephi, the first move writes the network to `tictactoe.gexf` for Gephi. Every
-later move streams updated `value` and `active` attributes to Gephi's Graph Streaming
-Master Server at http://localhost:8080/tictactoe?operation=updateGraph.
+With --gephi, startup writes `tictactoe.gexf` and attempts to clear any open Gephi
+workspace to 0. Every move (starting with move 1) streams updated `value` and `active`
+attributes to http://localhost:8080/tictactoe?operation=updateGraph, and N clears it again.
 """
 
 import argparse
@@ -66,7 +66,7 @@ def render_screen(
     return "\n".join(lines) + "\n"
 
 
-def _send_gephi(payload: dict, ok_message: str) -> str:
+def _send_gephi(payload: dict) -> tuple[bool, str | None]:
     body = json.dumps(payload).encode()
     try:
         # Read the full reply: Gephi echoes each event back and stops if the pipe closes early.
@@ -75,24 +75,36 @@ def _send_gephi(payload: dict, ok_message: str) -> str:
         ) as reply:
             reply.read()
     except OSError as error:
+        return False, str(error)
+    return True, None
+
+
+def init_gephi(compiled) -> str:
+    """Write `tictactoe.gexf` on boot and attempt to wipe any already-open Gephi workspace."""
+    compiled.network.write_gexf(None, GEXF_PATH)
+    ok, _ = _send_gephi(compiled.network.gephi_clear())
+    if ok:
+        return "Cleared activations in Gephi."
+    return (
+        f"Wrote {GEXF_PATH}: open it (or a saved .gephi project) in Gephi and start "
+        f"the Graph Streaming Master Server."
+    )
+
+
+def push_to_gephi(compiled, flat_inputs: dict[str, float]) -> str:
+    """Stream updated node values to Gephi."""
+    ok, error = _send_gephi(compiled.network.gephi_update(flat_inputs))
+    if not ok:
         return f"Gephi update failed ({error}). Is the Master Server running at {GEPHI_URL}?"
-    return ok_message
-
-
-def push_to_gephi(compiled, flat_inputs: dict[str, float], first: bool) -> str:
-    """Write `tictactoe.gexf` on the first move, then stream node updates to Gephi."""
-    if first:
-        compiled.network.write_gexf(flat_inputs, GEXF_PATH)
-        return (
-            f"Wrote {GEXF_PATH}: open it in Gephi, colour by Partition on `active` "
-            f"(auto-apply), and start the Graph Streaming Master Server."
-        )
-    return _send_gephi(compiled.network.gephi_update(flat_inputs), "Streamed activations to Gephi.")
+    return "Streamed activations to Gephi."
 
 
 def clear_gephi(compiled) -> str:
     """Reset every node in Gephi to value=0, active=0 on a new game."""
-    return _send_gephi(compiled.network.gephi_clear(), "Cleared activations in Gephi.")
+    ok, error = _send_gephi(compiled.network.gephi_clear())
+    if not ok:
+        return f"Gephi clear failed ({error}). Is the Master Server running at {GEPHI_URL}?"
+    return "Cleared activations in Gephi."
 
 
 def summarize_move(compiled, actor: str, move: int, flat_inputs: dict[str, float], result: dict) -> str:
@@ -124,7 +136,7 @@ def main():
         return [0] * 9, 1, 0, 0, 0, ""
 
     board, player, winner, draw, game_over, last_info = new_state()
-    gephi_status: str | None = None
+    gephi_status: str | None = init_gephi(compiled) if args.gephi else None
 
     def redraw():
         sys.stdout.write(
@@ -143,7 +155,7 @@ def main():
                 break
             if key == "n":
                 board, player, winner, draw, game_over, last_info = new_state()
-                if args.gephi and gephi_status is not None:
+                if args.gephi:
                     gephi_status = clear_gephi(compiled)
                 continue
             if key in "012345678" and not game_over and player == 1:
@@ -157,7 +169,7 @@ def main():
                 draw = res["draw"]
                 game_over = res["game_over"]
                 if args.gephi:
-                    gephi_status = push_to_gephi(compiled, flat, first=gephi_status is None)
+                    gephi_status = push_to_gephi(compiled, flat)
 
                 # If human made a legal move and the game continues, let Computer (O) reply.
                 if res["legal"] and not game_over:
@@ -174,7 +186,7 @@ def main():
                     draw = res_ai["draw"]
                     game_over = res_ai["game_over"]
                     if args.gephi:
-                        gephi_status = push_to_gephi(compiled, flat_ai, first=gephi_status is None)
+                        gephi_status = push_to_gephi(compiled, flat_ai)
     finally:
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, settings)
 

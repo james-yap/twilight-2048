@@ -19,12 +19,13 @@ uv run ttt-docs          # regenerate docs/reluc.html from the live compiled AST
 
 In the game, press keys `0`–`8` to place `X`, `N` for a new game, and `Q` to quit.
 
-To watch the network in [Gephi](https://gephi.org/), start the game with `uv run ttt-play --gephi`. The first move
-writes the network to `tictactoe.gexf` in the repo root: each input, neuron and output is a node in one column per
-depth, from inputs on the left to outputs on the right, and each edge is a weight. Open `tictactoe.gexf` in Gephi,
-colour the nodes by Appearance, Partition, `active`, and turn on auto-apply. Then start the Graph Streaming plugin's
-Master Server (Streaming panel). Every later move sends updated `value` and `active` attributes to
-`http://localhost:8080/tictactoe`, so the colours show which neurons fired on each move.
+To watch the network in [Gephi](https://gephi.org/), start the game with `uv run ttt-play --gephi`. On startup, it
+writes `tictactoe.gexf` in the repo root and attempts to clear any already-open Gephi workspace to 0. Each input,
+neuron and output is a node in one column per depth, from inputs on the left to outputs on the right, and each edge
+carries its signed weight. Open `tictactoe.gexf` (or a saved `.gephi` project) in Gephi, colour the nodes by
+Appearance, Partition, `active`, and turn on auto-apply. Then start the Graph Streaming plugin's Master Server
+(Streaming panel). Every move (starting with move 1) sends updated `value` and `active` attributes to
+`http://localhost:8080/tictactoe`, and `N` resets all nodes to 0.
 
 ## Files
 
