@@ -186,8 +186,7 @@ network needs no multiplication of two values.
 ) <tab:gates>
 
 The test `x == y` is a "hat": it is 1 at $d = 0$ and 0 at every other whole
-number $d$. @fig:merge shows how these blocks combine into one decision of the
-game: whether slot 1 of a line merges with slot 2.
+number $d$.
 
 #figure(
   image("media/merge_neurons.svg", width: 88%),
@@ -201,6 +200,18 @@ In the terms of the course's neural network module, the network is a
 feedforward network that is used like a recurrent one: its board and score
 outputs are its next inputs. The same slide weights are used for every line of
 the board, the way a convolution uses the same kernel at every position.
+#figure(
+  table(
+    columns: 4,
+    align: (left, left, left, left),
+    table.header[][*State (fed back)*][*New each move*][*Read by the host*],
+    [*Inputs (15)*], [9 exponents, score], [4 arrow bits, random number $s$], [],
+    [*Outputs*], [next 9 exponents, next score], [], [changed, won, game over;
+      board before the new 2 and its number of empty cells],
+  ),
+  caption: [The network's inputs and outputs for one move. The state has the
+    same 10 numbers going in and coming out, which makes the network recurrent.],
+) <tab:io>
 
 == Task environment
 
@@ -290,7 +301,7 @@ no loop. For a line $r_0, r_1, r_2$:
   position $p$ lands in slot $s$, and
   $"packed"_s = sum_p ("packedFrom"_(s,p) ? r_p : 0)$.
 + *Merge.* $"merges"_s = "filled"_(s+1) and ["packed"_s = "packed"_(s+1)] and
-  not "merges"_(s-1)$ for $s = 0, 1$ (@fig:merge).
+  not "merges"_(s-1)$ for $s = 0, 1$.
 + *Pack again.* Slot $s$ survives if it holds a tile that didn't merge into the
   slot before it. A surviving tile moves left by the number of merges before it,
   to $"final"_s = s - sum_(j <= s - 2) "merges"_j$. The bit
@@ -415,7 +426,7 @@ New 2 in empty cell k = 0 of 2 (slot 482): row 0, column 1.
 Each line is shown in the order the network reads it, so every move looks like
 a move to the left. Every value in the panel is read from a neuron (or a
 weighted sum of neurons) by name; nothing is recomputed outside the network.
-@fig:merge and @fig:line are drawn from the network in the same way.
+@fig:line is drawn from the network in the same way.
 
 The whole network can also be viewed while playing (`uv run play --gephi`).
 Each neuron is drawn as a node in the graph tool Gephi, one column per layer,
