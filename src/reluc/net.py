@@ -256,6 +256,10 @@ class Network:
         """Return a Gephi Graph Streaming `cn` event updating `value` and `active` for every node."""
         return {"cn": {node_id: self._gephi_values(value) for node_id, value in self._graph_values(inputs).items()}}
 
+    def gephi_clear(self) -> dict:
+        """Return a Gephi Graph Streaming `cn` event resetting every node to value=0, active=0."""
+        return {"cn": {node_id: self._gephi_values(0.0) for node_id, *_ in self._graph_nodes()}}
+
     @staticmethod
     def _gephi_values(value: float) -> dict[str, float | int]:
         return {"value": value, "active": int(value != 0)}

@@ -66,15 +66,8 @@ def render_screen(
     return "\n".join(lines) + "\n"
 
 
-def push_to_gephi(compiled, flat_inputs: dict[str, float], first: bool) -> str:
-    """Write `tictactoe.gexf` on the first move, then stream node updates to Gephi."""
-    if first:
-        compiled.network.write_gexf(flat_inputs, GEXF_PATH)
-        return (
-            f"Wrote {GEXF_PATH}: open it in Gephi, colour by Partition on `active` "
-            f"(auto-apply), and start the Graph Streaming Master Server."
-        )
-    body = json.dumps(compiled.network.gephi_update(flat_inputs)).encode()
+def _send_gephi(payload: dict, ok_message: str) -> str:
+    body = json.dumps(payload).encode()
     try:
         # Read the full reply: Gephi echoes each event back and stops if the pipe closes early.
         with urllib.request.urlopen(
@@ -83,7 +76,23 @@ def push_to_gephi(compiled, flat_inputs: dict[str, float], first: bool) -> str:
             reply.read()
     except OSError as error:
         return f"Gephi update failed ({error}). Is the Master Server running at {GEPHI_URL}?"
-    return "Streamed activations to Gephi."
+    return ok_message
+
+
+def push_to_gephi(compiled, flat_inputs: dict[str, float], first: bool) -> str:
+    """Write `tictactoe.gexf` on the first move, then stream node updates to Gephi."""
+    if first:
+        compiled.network.write_gexf(flat_inputs, GEXF_PATH)
+        return (
+            f"Wrote {GEXF_PATH}: open it in Gephi, colour by Partition on `active` "
+            f"(auto-apply), and start the Graph Streaming Master Server."
+        )
+    return _send_gephi(compiled.network.gephi_update(flat_inputs), "Streamed activations to Gephi.")
+
+
+def clear_gephi(compiled) -> str:
+    """Reset every node in Gephi to value=0, active=0 on a new game."""
+    return _send_gephi(compiled.network.gephi_clear(), "Cleared activations in Gephi.")
 
 
 def summarize_move(compiled, actor: str, move: int, flat_inputs: dict[str, float], result: dict) -> str:
@@ -134,6 +143,8 @@ def main():
                 break
             if key == "n":
                 board, player, winner, draw, game_over, last_info = new_state()
+                if args.gephi and gephi_status is not None:
+                    gephi_status = clear_gephi(compiled)
                 continue
             if key in "012345678" and not game_over and player == 1:
                 move = int(key)
