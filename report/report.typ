@@ -1,4 +1,5 @@
 #import "@preview/ilm:2.1.1": *
+#import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
 
 #set text(lang: "en")
 
@@ -37,37 +38,39 @@ contributions were about equal, and list what each member worked on.]
 
 == Background and motivation
 
-A neural network is usually trained: we pick an architecture, and gradient
+A neural network is usually trained. An architecture is selected, and gradient
 descent picks the weights so that the network approximates some target function.
 A network can also be built by hand. A single neuron
 $y = "ReLU"(w dot x + b)$, with $"ReLU"(z) = max(0, z)$, acts as a logic gate if
 we choose $w$ and $b$ ourselves. For example, $"ReLU"(a + b - 1)$ is the AND of
-two bits $a$ and $b$. Exercises 1 and 2 of the course's neural network module
-ask for exactly this: a single neuron for NAND and NOR, with weights picked by
+two bits $a$ and $b$. 
+
+Refer to Exercises 1 and 2 of the neural network module: 
+a single neuron for NAND and NOR, with weights picked by
 hand. Gates like these can be combined into any Boolean function
 @mcculloch1943logical.
 
-This project takes that exercise further: the complete rules of a game, built
+This project takes that exercise further. We build the complete rules of a game
 from neurons whose weights we picked, with no training.
 
 == Objectives
 
 + Write the rules of a small version of the game 2048 as a neural network of
   ReLU neurons with hand-picked weights. The network has only ordinary layers,
-  $x_"next" = "ReLU"(W x + b)$, and no `if` or loop: every move runs the same
+  $x_"next" = "ReLU"(W x + b)$, and no `if` or loop. Every move runs the same
   network once.
-+ Make the network exact: after every move, its board, score and status must be
-  equal to an ordinary implementation of the rules.
-+ Keep the network readable: every neuron has a name and a meaning, and a reader
-  can check its weights by hand.
-+ Connect it to search: an expectiminimax player that uses the network, and
-  nothing else, to see what a move does.
++ After every move, its board, score and status must be
+  equal to an ordinary implementation of the rules. (exactness)
++ Every neuron has a name and a meaning, and a reader
+  can check its weights by hand. (explanability)
++ An expectiminimax player that uses the network, and
+  nothing else, to see what a move does. (search algorithm)
 
 Building a strong player was not an objective.
 
 == Related work
 
-*Neurons as logic.* McCulloch and Pitts showed that threshold neurons can
+McCulloch and Pitts showed that threshold neurons can
 compute logic functions @mcculloch1943logical. Minsky and Papert showed that a
 single-layer perceptron can't compute XOR @minsky1969perceptrons, which is why
 some of our gates need a hidden layer. Recurrent networks with rational weights
@@ -76,7 +79,7 @@ with hard attention are Turing complete as well @perez2021attention. These
 results show that _some_ network exists for a computation. We build one specific
 network by hand and check it.
 
-*Programs compiled into transformers.* RASP @weiss2021thinking is a small
+RASP @weiss2021thinking is a small
 programming language whose operations match what one transformer layer can do:
 elementwise maps, `select` (an attention pattern), `aggregate` (read through that
 pattern) and `selector_width` (count the selected positions). Tracr
@@ -86,14 +89,14 @@ Our slide uses the same patterns: counting the tiles before a position is a
 `selector_width`, and moving each tile to its slot is a hard `select` followed by
 an `aggregate` (@sec:slide).
 
-*2048 and AI.* Most AI work on 2048 is about playing it well, e.g. with
+Most AI work on 2048 is about playing it well, e.g. with
 temporal difference learning of n-tuple networks @szubert2014temporal, or with
 expectimax search @russell2021aima. Here the network does not choose moves. It
 _is_ the game, and a search player is built on top of it.
 
-An earlier prototype of this project used handwired @chenglou2026handwired, a
-TypeScript library for hand-written networks. The version described here is
-written from scratch in Python, with a much smaller set of building blocks.
+Earlier, we experimented with using handwired @chenglou2026handwired as a 
+convenience framework, but eventually decided to build ours from scratch in
+Python, with a much smaller set of building blocks.
 
 == Novelty
 
@@ -104,25 +107,60 @@ different here:
 - The network is a plain multilayer perceptron of ReLU layers, not a transformer,
   and every value is exact. Tracr's compiled attention only approximates hard
   attention with a large softmax scale.
-- The network keeps state: its output (board and score) is fed back as its next
-  input on every move, and randomness comes in through an input.
+- The network keeps state. Its output (board and score) is fed back as its next
+  input on every move, so it runs like a Recurrent Neural Network (RNN), while
+  each move is a feedforward pass (@fig:loop). Randomness comes in through an
+  input.
 - A search player uses the network as its model, and we check the network
   against a reference implementation on every line, on 100,000 random states and
   over 2,000 complete games.
 
+#figure(
+  diagram(
+    spacing: (2.2em, 1.2em),
+    node-stroke: 0.6pt,
+    node-corner-radius: 3pt,
+    node((0, 0), [board, score], name: <state>),
+    node((0, 1), [arrow key], name: <key>),
+    node((0, 2), [random number], name: <rand>),
+    node((1, 1), align(center)[network \ (one feedforward pass)], name: <net>, inset: 8pt),
+    node((2, 0), [next board, next score], name: <next>),
+    node((2, 2), [changed, won, game over], name: <bits>),
+    edge(<state>, <net>, "-|>"),
+    edge(<key>, <net>, "-|>"),
+    edge(<rand>, <net>, "-|>"),
+    edge(<net>, <next>, "-|>"),
+    edge(<net>, <bits>, "-|>"),
+    edge(<next>, <state>, "-|>", bend: -35deg, dash: "dashed",
+      label: [becomes the input on the next key press], label-side: right),
+  ),
+  caption: [One move is one feedforward pass. The next board and score are fed
+    back as the next move's input, which makes the network recurrent (RNN).],
+) <fig:loop>
+
 = Methods
 
-== The AI method: a hand-designed network
+We do not write the network's weight matrices by hand. Instead, we build the
+game's rules one named neuron at a time using a small Python library (`net.py`),
+the way a programmer wires logic gates into a circuit. Every neuron computes
+$"ReLU"(w dot x + b)$ from inputs or earlier neurons, with $w$ and $b$ chosen by
+us.
 
-Every neuron computes $"ReLU"(w dot x + b)$, with $w$ and $b$ picked by us. A
-weighted sum of neurons is not a neuron of its own: it is folded into the
-weights of the neuron that reads it. A small Python library (`net.py`) collects
-the named neurons and packs them into layers. Layer $L$ holds the neurons whose
-longest chain of inputs is $L$ long, so the network is
-$ x_L = "ReLU"(W_L x_(L-1) + b_L), quad L = 1, dots, 19, quad "out" = W_"out" x_19 + b_"out" $
-with $x_0$ the inputs. A value computed early but read later is carried
-forward by a _copy_ neuron, $"ReLU"(1 dot x) = x$. This is exact because every
-value is at least 0: the inputs are, and every neuron is a ReLU.
+Because a standard multilayer perceptron only lets each layer read the layer
+right before it, `net.py` packs this graph of neurons into layers. Inputs sit at
+layer 0, and every neuron goes one layer after the latest value it depends on: a
+neuron reading only inputs sits in layer 1, one reading a layer-1 neuron sits in
+layer 2, and so on. If a neuron in layer 3 still needs an input from layer 0,
+`net.py` carries that value through layers 1 and 2 using _copy_ neurons,
+$"ReLU"(1 dot x) = x$. Copying is exact because every value in the network is at
+least 0: the inputs are non-negative, and every neuron is a ReLU.
+
+Packing all neurons into layers gives a standard feedforward network of depth $D$:
+$ x_L = "ReLU"(W_L x_(L-1) + b_L), quad L = 1, dots, D, quad "out" = W_"out" x_D + b_"out" $
+with $x_0$ the inputs. The depth $D$ is not chosen in advance; it is simply the
+number of sequential steps the finished circuit needs. For our $3 times 3$ game,
+wiring all five parts of the rules together gives $D = 19$ ReLU layers (broken
+down in @tab:size).
 
 @tab:gates lists the building blocks (`gates.py`). A bit is a value that is
 exactly 0 or 1. Every other value is a small whole number. An `if` becomes
