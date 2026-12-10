@@ -162,6 +162,9 @@ number of sequential steps the finished circuit needs. For our $3 times 3$ game,
 wiring all five parts of the rules together gives $D = 19$ ReLU layers (broken
 down in @tab:size).
 
+This is to simplify the network to follow standard multilayer perceptron style.
+We could've also used skip connections or residual streams (see @future-work).
+
 @tab:gates lists the building blocks (`gates.py`). A bit is a value that is
 exactly 0 or 1. Every other value is a small whole number. An `if` becomes
 arithmetic: `bit ? x : 0` is $"ReLU"(x - M(1 - "bit"))$ for $0 <= x <= M$. When
@@ -188,18 +191,13 @@ network needs no multiplication of two values.
 The test `x == y` is a "hat": it is 1 at $d = 0$ and 0 at every other whole
 number $d$.
 
-#figure(
-  image("media/merge_neurons.svg", width: 88%),
-  caption: [One merge decision as connected neurons, with every weight on its
-    edge and every bias in its neuron: slot 1 merges with slot 2 when slot 2
-    holds a tile, both hold the same tile, and slot 1 didn't already merge into
-    slot 0. The "NOT" of `merges0` folds into the weight $-1$ and the bias.],
-) <fig:merge>
+Convolutional neural networks share the same kernel at every position.
+Our network is instead a recurrent neural network, meaning the same feedforward
+pass is shared between every turn the player makes a move. @tab:io shows which
+inputs and outputs form the loop: the board and score are the state, fed back
+on every move, while the other inputs are new each move and the other outputs
+are only read by the host.
 
-In the terms of the course's neural network module, the network is a
-feedforward network that is used like a recurrent one: its board and score
-outputs are its next inputs. The same slide weights are used for every line of
-the board, the way a convolution uses the same kernel at every position.
 #figure(
   table(
     columns: 4,
@@ -215,20 +213,22 @@ the board, the way a convolution uses the same kernel at every position.
 
 == Task environment
 
-The environment is a small version of 2048 (`rules.py`, about 100 lines of
-plain Python). The board is $3 times 3$. Each cell holds an exponent $e$: 0 is an
+The environment is a small version of 2048.
+The board is shrunk down to $3 times 3$ for simplicity. 
+Each cell holds an exponent $e$: 0 is an
 empty cell and $e >= 1$ is the tile $2^e$. An arrow key slides every tile as far
 as it can go. Two equal neighbours merge into one tile of twice the value, each
 tile at most once per move, and the new tile's value is added to the score.
 After a move that changes the board, a 2 appears in a random empty cell. The game
 is won when a 128 appears ($e = 7$) and lost when no move changes the board.
 
-The game is fully observable, stochastic (the new tile), sequential and
+The game is fully observable, stochastic (the new tile that randomly spawns in
+on every turn), sequential and
 discrete. Since the game ends at 128, every value in the network is a small
 whole number, and FP32 stores every whole number up to $2^24$ exactly
 @goldberg1991floating, so the network computes the rules exactly.
 
-The network's inputs for one move are the 9 exponents, the score, 4 arrow bits
+The network's inputs for one move are the 9 exponents (3x3 grid), the score, 4 arrow bits
 (exactly one is 1) and one random whole number $s in [0, 2520)$ drawn by the
 host, since a network can't make random numbers. Its outputs are the next board
 and score, the bits "changed", "won" and "game over", and the board before the
@@ -236,160 +236,205 @@ new 2 with its number of empty cells (for the search player).
 
 == The network
 
-The network (`game.py`) has five parts:
+The network (`game.py`) computes one move in five stages:
 
-+ *Every move is a move to the left.* Instead of 4 slide circuits, the network
-  reads each line in the order of the pressed arrow: moving down, line 1 is
-  column 1 read from the bottom up. Each value is a sum over the 4 directions
-  of `key ? cell : 0`, and only the pressed key's term isn't 0.
-+ *Slide each line* to the left (@sec:slide).
-+ *Write the lines back* the same way, the other way around, and compare the
-  result with the old board to get the bit "changed".
-+ *Spawn a 2.* The 2 goes into the $k$-th empty cell, with
-  $k = floor(s n slash 2520)$ for $n$ empty cells. 2520 is the least common
-  multiple of $1, dots, 9$, so every empty cell gets exactly $2520 slash n$ of the
-  values of $s$: each is equally likely. The network can't multiply $s$ by $n$,
-  so it counts $k$ with fixed thresholds:
++ Instead of building four separate slide networks (one for each direction), the
+  network first rearranges the $3 times 3$ board into three lines of three cells
+  oriented along the chosen move direction, so that every move becomes a slide
+  to the left. For a left move, the three lines are the three rows read from
+  left to right; for a down move, the three lines are the three columns read
+  from the bottom up (so the bottom cell comes first). To read the cell at a
+  given position in a line, the network computes `key ? cell : 0` for each of
+  the four arrow-key input bits and adds the four results together. Because
+  exactly one arrow-key bit is 1, only the cell for the chosen direction
+  survives and the other three terms are 0.
++ The network slides each of the three lines to the left using the same weights
+  for every line (@sec:slide).
++ Next, the network maps the three slid lines back onto the $3 times 3$ grid,
+  reversing the direction mapping from step 1 (again summing `key ? tile : 0`
+  over the four arrow-key bits for each cell). Comparing every cell on the slid
+  board with its value before the move gives the `changed` bit: 1 if at least
+  one cell changed, and 0 otherwise.
++ If the move changed the board, a new 2 appears in the $k$-th empty cell
+  (counting from 0 in row-major order), where $k = floor(s n slash 2520)$ for
+  $n$ empty cells after the slide and random input $s in [0, 2520)$. We use 2520
+  because it is the least common multiple of $1, dots, 9$: for any empty-cell
+  count $n$ from 1 to 9, dividing $[0, 2520)$ into $n$ equal intervals assigns
+  exactly $2520 slash n$ values of $s$ to each empty cell, so every empty cell
+  is equally likely. Because the network cannot multiply $s$ by $n$, it computes
+  $k$ by counting how many thresholds $m dot 2520 slash n$ the random input $s$
+  reaches (writing $[P]$ for 1 when condition $P$ holds and 0 otherwise):
   $ k = sum_(n=2)^9 sum_(m=1)^(n-1) [n_"empty" = n] and [s >= m dot 2520 slash n]. $
-  Cell $c$ gets the 2 when the move changed the board, $c$ is empty, and the
-  number of empty cells before $c$ equals $k$.
-+ *Won and game over.* Won is "some cell $>= 7$". Game over is "no cell is
-  empty and no two neighbours are equal".
+  A cell $c$ receives the new 2 (adding 1 to its exponent) when three bits are
+  all 1: the move changed the board, cell $c$ is empty, and the number of empty
+  cells before $c$ equals $k$.
++ Finally, after the new 2 is placed, the network checks whether the game has
+  ended. The `won` bit is 1 if any cell has exponent at least 7 (tile 128). The
+  `game over` bit is 1 if no cell is empty and no two orthogonally adjacent
+  cells hold equal tiles, meaning no move could change the board.
 
 == The first layer as a matrix <sec:layer1>
 
 One move's inputs form a column vector $x_0$ of 15 numbers, and layer 1 is
 $x_1 = "ReLU"(W_1 x_0 + b_1)$ with a $104 times 15$ matrix $W_1$. Grouping the
-rows by part and the columns by input gives
+rows by role and the columns by input gives
 $ x_0 = mat(bold(b); "score"; bold(k); s), quad
   W_1 = mat(P, 0, 8K, 0; 0, 0, 0, bold(1)_54; I_9, 0, 0, 0; 0, 1, 0, 0; 0, 0, I_4, 0), quad
   W_1 x_0 + b_1 = mat(P bold(b) + 8 K bold(k) - 8; s - (c_j - 1) "and" s - c_j; bold(b); "score"; bold(k)) $
-where $bold(b)$ holds the 9 exponents, $bold(k)$ the 4 arrow bits, and the
-row groups are 36 read neurons, 54 threshold neurons, and 14 copies.
+where $bold(b)$ holds the 9 cell exponents and $bold(k)$ holds the 4 arrow-key
+bits. The 104 rows of layer 1 split into three groups:
 
-- *Read neurons (part 1).* $P$ and $K$ are 0/1 matrices with one 1 per row: $P$
-  picks the cell a neuron reads and $K$ its arrow. Each neuron is
-  $"ReLU"(b_i + 8 k_d - 8)$, which is `key ? cell : 0` with $M = 8$: it is $b_i$
-  when arrow $d$ is pressed, and 0 otherwise since $b_i <= 7$.
-- *Threshold neurons (part 4).* Each of the 27 thresholds $c_j$ gets the pair
-  $"ReLU"(s - c_j + 1)$ and $"ReLU"(s - c_j)$; layer 2 subtracts them to get
-  $[s >= c_j]$.
-- *Copies* pass the board, score and arrow bits on to later layers.
+- The first 36 rows are read neurons for stage 1 (9 cells across 4 directions).
+  Here $P$ ($36 times 9$) and $K$ ($36 times 4$) are 0/1 matrices with a single
+  1 per row: $P$ picks which cell a neuron reads and $K$ picks which arrow-key
+  bit gates it. Each neuron computes $"ReLU"(b_i + 8 k_d - 8)$, which is
+  `key ? cell : 0` with $M = 8$: it outputs $b_i$ when arrow key $d$ is chosen,
+  and 0 otherwise since $b_i <= 7$.
+- The next 54 rows are threshold neurons for stage 4. Across $n = 2, dots, 9$
+  and $m = 1, dots, n - 1$, many fractions $m slash n$ simplify to the same
+  value (such as $1 slash 2 = 2 slash 4 = 3 slash 6 = 4 slash 8$), leaving 27
+  distinct thresholds $c_j = m dot 2520 slash n$. Each threshold uses two
+  neurons, $"ReLU"(s - c_j + 1)$ and $"ReLU"(s - c_j)$, which layer 2 subtracts
+  to get $[s >= c_j]$.
+- The last 14 rows are copy neurons that carry the board, score, and arrow-key
+  bits forward to later layers.
 
-For example, with the top row $2 dot 2$, a 4 in the centre, the left arrow and
-$s = 1000$, the input is $x_0 = (1, 0, 1, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1000)^top$.
-The neuron reading line 0, slot 0 for the left arrow gives
-$"ReLU"(1 + 8 - 8) = 1$, the one for the right arrow gives
-$"ReLU"(1 + 0 - 8) = 0$, and the threshold pair for $c = 840$ gives $161$ and
-$160$, so $[s >= 840] = 1$. Only 140 of the 1,560 entries of $W_1$ are not 0.
+For example, suppose the top row is 2, empty, 2 (exponents 1, 0, 1), the centre
+cell is 4 (exponent 2), the left arrow key is chosen, and $s = 1000$. The input
+vector is $x_0 = (1, 0, 1, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1000)^top$. The
+neuron reading line 0, position 0 for the left direction outputs
+$"ReLU"(1 + 8 - 8) = 1$, while the one for the right direction outputs
+$"ReLU"(1 + 0 - 8) = 0$. The threshold pair for $c = 840$ outputs $161$ and
+$160$, whose difference in layer 2 gives $[s >= 840] = 1$. Only 140 of the 1,560
+entries of $W_1$ are nonzero.
 
-The search player evaluates many states at once: their vectors are the
-columns of a $15 times B$ matrix $X_0$, and each layer is one matrix product
-$X_L = "ReLU"(W_L X_(L-1) + b_L bold(1)^top)$. A forward pass is therefore 20
-matrix products, one per layer. In @fig:gephi, the edges between two
-neighbouring columns of neurons are the nonzero entries of one $W_L$.
+The search player evaluates many states at once by stacking their input vectors
+as the columns of a $15 times B$ matrix $X_0$, so each layer becomes one matrix
+product $X_L = "ReLU"(W_L X_(L-1) + b_L bold(1)^top)$. A forward pass is
+therefore 20 matrix products: 19 ReLU layers plus the final linear output layer.
+In @fig:gephi, each column is one layer of non-copy neurons, and each edge is a
+nonzero weight from a neuron to another neuron that reads it.
 
 == Sliding one line <sec:slide>
 
-The reference `slide_line` removes the empty cells, merges equal neighbours in a
-loop, and packs the result again. The network does the same three steps with
-no loop. For a line $r_0, r_1, r_2$:
+The reference function `slide_line` removes empty cells, merges equal neighbours
+in a loop, and packs the result again. The network performs the same three steps
+without a loop on a line of three exponents $r_0, r_1, r_2$:
 
-+ *Pack.* $"occupied"_p = [r_p >= 1]$. A tile lands in the slot numbered by how
-  many tiles are before it, $"before"_p = sum_(q < p) "occupied"_q$. The bit
-  $"packedFrom"_(s,p) = "occupied"_p and ["before"_p = s]$ says that the tile at
-  position $p$ lands in slot $s$, and
-  $"packed"_s = sum_p ("packedFrom"_(s,p) ? r_p : 0)$.
-+ *Merge.* $"merges"_s = "filled"_(s+1) and ["packed"_s = "packed"_(s+1)] and
-  not "merges"_(s-1)$ for $s = 0, 1$.
-+ *Pack again.* Slot $s$ survives if it holds a tile that didn't merge into the
-  slot before it. A surviving tile moves left by the number of merges before it,
-  to $"final"_s = s - sum_(j <= s - 2) "merges"_j$. The bit
-  $"lands"_(s,f) = "survives"_s and ["final"_s = f]$ places it, and
-  $"result"_f = sum_s ("lands"_(s,f) ? "packed"_s + "merges"_s : 0)$.
++ First, the network packs non-empty tiles to the left. Let
+  $"occupied"_p = [r_p >= 1]$ be 1 if position $p$ holds a tile. Each tile lands
+  in the slot equal to the number of tiles before it,
+  $"before"_p = sum_(q < p) "occupied"_q$. The bit
+  $"packedFrom"_(s,p) = "occupied"_p and ["before"_p = s]$ is 1 when the tile at
+  position $p$ moves into slot $s$, giving
+  $"packed"_s = sum_p ("packedFrom"_(s,p) ? r_p : 0)$ and
+  $"filled"_s = ["packed"_s >= 1]$.
++ Second, the network checks for merges between adjacent packed slots. Slot $s$
+  merges with slot $s + 1$ when both hold the same non-empty tile and slot $s$
+  did not already merge into slot $s - 1$:
+  $"merges"_0 = "filled"_1 and ["packed"_0 = "packed"_1]$ and
+  $"merges"_1 = "filled"_2 and ["packed"_1 = "packed"_2] and not "merges"_0$
+  (with $"merges"_2 = 0$).
++ Third, the network packs the line again after merging. Slot $s$ survives if it
+  holds a tile that was not absorbed into slot $s - 1$, i.e.
+  $"survives"_0 = "filled"_0$ and
+  $"survives"_s = "filled"_s and not "merges"_(s-1)$ for $s = 1, 2$. A surviving
+  tile shifts left by the number of merges before it, to
+  $"final"_s = s - sum_(j <= s - 2) "merges"_j$. The bit
+  $"lands"_(s,f) = "survives"_s and ["final"_s = f]$ places it in output slot
+  $f$, and $"result"_f = sum_s ("lands"_(s,f) ? "packed"_s + "merges"_s : 0)$.
+  Adding $"merges"_s$ increases a merged tile's exponent by 1, which doubles its
+  value.
 
-A merge of two $2^e$ tiles scores $2^(e+1)$: the network adds
-$2^(e+1) dot ("merges"_s and ["packed"_s = e])$ over every slot $s$ and every
-$e = 1, dots, 7$. @fig:line follows one line through these steps, with the
-values from the network.
+A merge of two $2^e$ tiles scores $2^(e+1)$ points, so the network adds
+$2^(e+1) dot ("merges"_s and ["packed"_s = e])$ over $s in {0, 1}$ and
+$e = 1, dots, 7$. @fig:line traces one line through these three steps using
+values read directly from the network.
 
 #figure(
   image("media/line_slide.svg", width: 62%),
-  caption: [One line, 2 · 2, moved left, with every value read from the
-    network. Solid lines are the 1s of the bit matrices `packedFrom` and `lands`;
-    dashed lines are the pairs that could be 1 for another line. A tile never
-    moves right, so those pairs have no neuron.],
+  caption: [One line, 2 · 2 (where · is an empty cell), moved left, with every
+    value read from the network. Solid lines are the 1s of the bit matrices
+    `packedFrom` and `lands`; dashed lines are the pairs that could be 1 for
+    another line. A tile never moves right, so those pairs have no neuron.],
 ) <fig:line>
 
 == The expectiminimax player
 
-The search player (`agents.py`) looks 2 moves ahead with expectiminimax
-@russell2021aima. At a MAX node it tries the 4 moves; a move that doesn't change
-the board is skipped. At a CHANCE node the 2 can appear in any of the $n$ empty
-cells, each with probability $1 slash n$. The player finds every outcome by
-running the network, never the rules: it reads $n$ from the network's output,
-then runs the network once for each $k = 0, dots, n - 1$, with
-$s = k dot 2520 slash n$. All states at one level of the tree go through the
-network as one batch. When the search stops, a state is worth
-$100000$ if it is won, 0 if it is lost, and otherwise its score plus its number
-of empty cells. A second player presses a uniformly random arrow.
+The search player (`agents.py`) looks 2 player moves ahead (move, spawn, move,
+spawn) with expectiminimax @russell2021aima. At a MAX node it tries the four
+arrow directions and skips any move that leaves the board unchanged. At a CHANCE
+node the new 2 can appear in any of the $n$ empty cells, each with probability
+$1 slash n$. The player finds every outcome by querying the network rather than
+the reference rules: it reads $n$ from the network's output, then runs the
+network once for each $k = 0, dots, n - 1$ with $s = k dot 2520 slash n$. All
+states at one depth of the tree are evaluated together as a single batch. At the
+search leaves, a won state is worth 100,000, a lost state is worth 0, and any
+other state is worth its score plus its number of empty cells. As a baseline, a
+second player chooses one of the four arrow directions uniformly at random on
+each turn.
 
 == Validation
 
-Two scripts check the network against the reference rules (`rules.py`), and
-count every case that differs.
+Two scripts compare the network against the reference rules (`rules.py`) and
+count any case where their outputs differ.
 
-`validate.py` runs three checks:
+The script `validate.py` runs three checks:
 
-+ *Every line*: all $8^3 = 512$ lines of exponents $0, dots, 7$, in all 4
-  directions, against the reference `move` and its points.
-+ *Every random number*: all 2,520 values of $s$ on 3 boards for each number of
-  empty cells after the move (1 to 8), so every place a 2 can go is checked.
-+ *Random states*: 100,000 random boards with random scores, arrows and
-  random numbers, against everything the network outputs.
++ All $8^3 = 512$ possible lines of exponents $0, dots, 7$ in all four move
+  directions (2,048 slides in total), compared against the reference `move`
+  and its points.
++ All 2,520 values of the random input $s$ on 3 boards for each post-move
+  empty-cell count from 1 to 8 (60,480 cases in total), checking every place
+  a 2 can appear.
++ 100,000 random states (random boards, scores, arrow directions, and values of
+  $s$), compared against every output of the network.
 
-`measure.py` plays whole games through the network, 1,000 with each player, and
-compares every move with the reference, given the same random numbers.
+The script `measure.py` plays 2,000 complete games through the network (1,000
+with each player) and compares every move against the reference rules using the
+same random numbers.
 
 = Results
 
 == Quantitative results
 
-All numbers come from `validate.py` and `measure.py` (the output of
-`measure.py` is `measurements.txt` in the repository), run with Python 3.13 and
-NumPy on an Apple Silicon laptop.
+All measurements come from `validate.py` and `measure.py` (saved in
+`measurements.txt` in the repository), run with Python 3.13 and NumPy on an
+Apple Silicon laptop.
 
-*Exactness.* Every check of the validation passed with no difference from the
-reference: 2,048 line slides, 60,480 random-number cases, 100,000 random states,
-and all 112,991 moves of the 2,000 games.
+Every validation check matched the reference rules with zero differences: all
+2,048 line slides, all 60,480 random-number cases, all 100,000 random states,
+and all 112,991 moves across the 2,000 complete games.
 
-*Size.* The network has 15 inputs, 23 outputs, 559 neurons in 19 ReLU layers, and
-a linear output layer (@tab:size). It also has 1,934 copy neurons, which only
-carry values to later layers. Of its 325,276 weights and biases, 6,877 are not 0.
-One line's slide is 83 neurons over 10 layers. The 3 lines run side by side, in
-the same layers.
+The compiled network has 15 inputs, 23 outputs, 559 non-copy neurons across 19
+ReLU layers, and one linear output layer (@tab:size). Packing those neurons into
+strict layers adds 1,934 copy neurons, which only carry values forward. Of its
+325,276 weights and biases, only 6,877 are nonzero. Sliding a single line uses
+83 neurons across 10 layers, and all three lines are slid in parallel in layers
+2 to 11.
 
 #figure(
   table(
     columns: 3,
     align: (left, right, right),
-    table.header[*Part*][*Neurons*][*Layers*],
-    [1. read the lines in the arrow's order], [36], [1],
-    [2. slide the 3 lines], [249], [2–11],
-    [3. write the lines back, "changed"], [64], [12–14],
+    table.header[*Stage*][*Neurons*][*Layers*],
+    [1. read the three lines for the chosen direction], [36], [1],
+    [2. slide the three lines], [249], [2–11],
+    [3. write the lines back and compute `changed`], [64], [12–14],
     [4. spawn a 2], [145], [1–17],
-    [5. won and game over], [65], [18–19],
+    [5. check `won` and `game over`], [65], [18–19],
     [*Total*], [*559*], [*19*],
   ),
-  caption: [Neurons per part of the network, not counting copies. The spawn's
-    threshold neurons on $s$ only read an input, so they sit in layer 1.],
+  caption: [Non-copy neurons per stage of the network. The threshold neurons
+    that compare the random input $s$ against constants only read an input, so
+    they sit in layer 1.],
 ) <tab:size>
 
-*Players.* @tab:agents compares the two players over 1,000 games each (seeds 0
-to 999). The expectiminimax player won 436 games (43.6%). Every game it didn't
-win ended with a 64 or a 32 as the largest tile. The random player won none, and
-its largest tile was 64 in 78 games. The search ran the network on 217 states
-per move on average (at most 900), and 1,000 games took 147 seconds.
+@tab:agents compares the two players over 1,000 games each (seeds 0 to 999). The
+expectiminimax player won 436 games (43.6%), and every game it did not win ended
+with a 64 or a 32 as its largest tile. The random player won no games, reaching
+64 in 78 games. On average, the search player evaluated 217 states per move (at
+most 900), and its 1,000 games took 147 seconds.
 
 #figure(
   table(
@@ -411,7 +456,7 @@ per move on average (at most 900), and 1,000 games took 147 seconds.
 
 The game runs in the terminal (`uv run play`). Under the board, a
 panel shows what the network computed for the last move. For example, for a
-winning move, from a board we set up by hand:
+winning move from a board set up by hand:
 
 ```
 Last move: left. Each row is read from the left.
@@ -441,37 +486,40 @@ and after every move the nodes that fired are coloured green
     image("media/gephi_zoom.png"),
   ),
   caption: [The network in Gephi after one move: the whole network (left) and
-    the neurons that feed `can_move` (right). Green neurons are not 0.],
+    the neurons that feed `can_move` (right). Green neurons have nonzero
+    outputs.],
 ) <fig:gephi>
 
 = Discussion
 
 == Limitations
 
-- *Copy neurons.* 1,934 of the 2,493 neurons in the layers are copies, and most
-  of the 325,276 weights are 0. Packing the neurons into strict layers is what
-  makes the network a textbook multilayer perceptron, but it is wasteful.
-- *A small game.* The board is $3 times 3$, only 2s appear, and the game ends
-  when a 128 appears. A larger board means building a larger network, which
-  `game.py` can do, but we didn't test it.
-- *Depth.* 19 layers for one move: the slide ends at layer 11, writing the lines
-  back at layer 14, the spawn at layer 17, and won and game over at layer 19.
-- *The player.* The search looks only 2 moves ahead, with a simple leaf value,
-  and wins 43.6% of games. It was built to use the network, not to play well.
-- *Randomness.* The network can't make random numbers. It depends on the host
-  for them.
+- Packing the neurons into strict layers keeps the network a textbook multilayer
+  perceptron, but it is wasteful: 1,934 of the 2,493 neurons in the layers are
+  copies, and most of the 325,276 weights are 0.
+- The game itself is simplified: the board is $3 times 3$, only 2s spawn, and
+  the game ends at 128. Although `game.py` can build a larger network for a
+  larger board, we did not test it.
+- One move takes 19 ReLU layers: reading and sliding the lines takes layers 1 to
+  11, writing them back takes layers 12 to 14, spawning a 2 finishes at layer
+  17, and checking win and game over finishes at layer 19.
+- The expectiminimax player only looks 2 moves ahead with a simple leaf
+  evaluation function, winning 43.6% of games; it was built to exercise the
+  network, not to play strongly.
+- Because a deterministic feedforward network cannot generate randomness, it
+  depends on the host to supply the random number $s$ on each turn.
 
-== Future work
+== Future work <future-work>
 
 - Residual connections, as in ResNets and transformers, would carry values
   forward without copy neurons.
-- Write the slide as a RASP program, compile it with Tracr, and compare the
-  size, depth and exactness of the two networks.
-- Learn part of the player: let the network compute features (empty cells,
-  possible merges, largest tile) and learn only a final linear layer with
-  Q-learning, as with the factored Q-functions of the course's reinforcement
-  learning module.
-- A deeper search, or a better leaf value, and a larger board.
+- Writing the slide as a RASP program and compiling it with Tracr would let us
+  compare the size, depth, and exactness of both networks.
+- The network could compute hand-wired board features (empty cells, possible
+  merges, largest tile) and learn only a final linear layer with Q-learning, as
+  with the factored Q-functions of the course's reinforcement learning module.
+- Extending the search player with a deeper lookahead or a better leaf
+  evaluation function, and scaling the network to a standard $4 times 4$ board.
 
 == Implications
 
