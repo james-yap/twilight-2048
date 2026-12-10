@@ -15,7 +15,13 @@ dependencies = [
 play = "game2048.play:main"
 validate = "game2048.validate:main"
 measure = "game2048.measure:main"
+ttt-play = "tictactoe.play:main"
+ttt-validate = "tictactoe.validate:main"
+ttt-docs = "tictactoe.docs:main"
 
 [build-system]
 requires = ["uv_build>=0.12.13,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["game2048", "reluc", "tictactoe"]
