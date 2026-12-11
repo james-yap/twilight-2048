@@ -1,5 +1,7 @@
 # reluc and compiled Tic-Tac-Toe
 
+GitHub repository: https://github.com/james-yap/twilight-2048
+
 COMP 3106 (Fall 2026) final project: `reluc`, a small compiler that turns a bounded subset of Python into an exact
 feedforward ReLU neural network with no training and no runtime `if` or loop, used to compile the full rules of
 Tic-Tac-Toe into 175 named, explainable ReLU neurons.
