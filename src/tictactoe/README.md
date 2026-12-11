@@ -14,6 +14,7 @@ Needs [uv](https://docs.astral.sh/uv/) (Python 3.13 and NumPy).
 uv run ttt-play          # play Human (X) vs. compiled-network Minimax (O)
 uv run ttt-play --gephi  # same, streaming live neuron activations to Gephi
 uv run ttt-validate      # exhaustive check over all 5,478 reachable states and all 354,294 inputs
+uv run ttt-measure       # network size and 1,000 games per Random / Minimax matchup
 uv run ttt-docs          # regenerate docs/reluc.html from the live compiled AST and network
 ```
 
@@ -33,10 +34,11 @@ In reading order:
 
 - `rules.py`: `step(board, player, move)` in plain Python, plus `compile_game()` which passes `step` directly to
   `reluc.compile_fn`. Running `step` directly is the reference oracle.
-- `agents.py`: an exact Minimax opponent (`MinimaxAgent`). It never calls `rules.step`; every candidate move, legality
-  check, win check and draw check comes from batched forward passes of the compiled network.
+- `agents.py`: `RandomAgent` and an exact Minimax opponent (`MinimaxAgent`). Neither calls `rules.step`; every
+  candidate move, legality check, win check and draw check comes from batched forward passes of the compiled network.
 - `validate.py`: mathematical exhaustive verification against `rules.step` on all 5,478 reachable states (49,302
   state–move pairs) and the entire finite input domain (3^9 * 2 * 9 = 354,294 inputs).
+- `measure.py`: prints network size, per-stage neuron counts and 1,000 seeded games for each Random / Minimax matchup.
 - `play.py`: the terminal Human vs. Computer game and live Gephi streaming.
 - `docs.py`: generates `docs/reluc.html`, a live reference showing the Python subset, gate formulas, input/output
   mappings, statement-to-neuron breakdown, parsed AST tree, layer shapes and worked traces.

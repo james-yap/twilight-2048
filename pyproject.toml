@@ -17,6 +17,7 @@ validate = "game2048.validate:main"
 measure = "game2048.measure:main"
 ttt-play = "tictactoe.play:main"
 ttt-validate = "tictactoe.validate:main"
+ttt-measure = "tictactoe.measure:main"
 ttt-docs = "tictactoe.docs:main"
 
 [build-system]

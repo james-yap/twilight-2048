@@ -1,7 +1,7 @@
-"""Optimal Minimax opponent that queries only the compiled ReLU network.
+"""Players that query only the compiled ReLU network: `RandomAgent` and `MinimaxAgent`.
 
-Never calls `rules.step` in Python: every candidate move, legality check, win check,
-and draw check comes directly from batched forward passes through the compiled network.
+Neither agent ever calls `rules.step` in Python: every candidate move, legality check,
+win check, and draw check comes directly from batched forward passes through the network.
 """
 
 import random
@@ -9,6 +9,45 @@ import random
 import numpy as np
 
 from reluc import CompiledFunction
+
+
+def expand_moves(compiled: CompiledFunction, board: tuple[int, ...], player: int) -> list[dict]:
+    """Evaluate all 9 candidate moves in one batched neural network forward pass."""
+    boards = np.tile(np.array(board, dtype=np.float32), (9, 1))
+    players = np.full(9, player, dtype=np.float32)
+    moves = np.arange(9, dtype=np.float32)
+    out = compiled.network.run(
+        compiled.pack_batch(board=boards, player=players, move=moves)
+    )
+    transitions = []
+    for m in range(9):
+        if int(round(float(out["legal"][m]))) == 1:
+            next_board = tuple(int(round(float(out[f"board{i}"][m]))) for i in range(9))
+            transitions.append(
+                {
+                    "move": m,
+                    "board": next_board,
+                    "player": int(round(float(out["player"][m]))),
+                    "winner": int(round(float(out["winner"][m]))),
+                    "draw": int(round(float(out["draw"][m]))),
+                    "game_over": int(round(float(out["game_over"][m]))),
+                }
+            )
+    return transitions
+
+
+class RandomAgent:
+    """Uniform random legal-move player using only the compiled ReLU network."""
+
+    def __init__(self, compiled: CompiledFunction, rng: random.Random | None = None):
+        self.compiled = compiled
+        self.rng = rng or random.Random()
+
+    def choose_move(self, board: list[int] | tuple[int, ...], player: int) -> int:
+        transitions = expand_moves(self.compiled, tuple(board), player)
+        if not transitions:
+            raise ValueError("no legal moves available")
+        return self.rng.choice(transitions)["move"]
 
 
 class MinimaxAgent:
@@ -20,28 +59,7 @@ class MinimaxAgent:
         self._cache: dict[tuple[tuple[int, ...], int], int] = {}
 
     def _expand(self, board: tuple[int, ...], player: int) -> list[dict]:
-        """Evaluate all 9 candidate moves in one batched neural network forward pass."""
-        boards = np.tile(np.array(board, dtype=np.float32), (9, 1))
-        players = np.full(9, player, dtype=np.float32)
-        moves = np.arange(9, dtype=np.float32)
-        out = self.compiled.network.run(
-            self.compiled.pack_batch(board=boards, player=players, move=moves)
-        )
-        transitions = []
-        for m in range(9):
-            if int(round(float(out["legal"][m]))) == 1:
-                next_board = tuple(int(round(float(out[f"board{i}"][m]))) for i in range(9))
-                transitions.append(
-                    {
-                        "move": m,
-                        "board": next_board,
-                        "player": int(round(float(out["player"][m]))),
-                        "winner": int(round(float(out["winner"][m]))),
-                        "draw": int(round(float(out["draw"][m]))),
-                        "game_over": int(round(float(out["game_over"][m]))),
-                    }
-                )
-        return transitions
+        return expand_moves(self.compiled, board, player)
 
     def _value(self, board: tuple[int, ...], player: int, depth: int) -> int:
         """Minimax value from `player`'s perspective (+10 - depth for fast win, 0 draw, -10 + depth loss)."""
