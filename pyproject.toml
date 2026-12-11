@@ -1,7 +1,7 @@
 [project]
-name = "game2048"
+name = "reluc-tictactoe"
 version = "0.1.0"
-description = "A small version of 2048 whose rules are computed by a ReLU network with hand-picked weights."
+description = "A small Python-AST-to-ReLU compiler (reluc) and Tic-Tac-Toe compiled into an exact ReLU network."
 readme = "README.md"
 authors = [
     { name = "James Yap", email = "contact@jamesyap.org" }
@@ -12,17 +12,13 @@ dependencies = [
 ]
 
 [project.scripts]
-play = "game2048.play:main"
-validate = "game2048.validate:main"
-measure = "game2048.measure:main"
 ttt-play = "tictactoe.play:main"
 ttt-validate = "tictactoe.validate:main"
 ttt-measure = "tictactoe.measure:main"
-ttt-docs = "tictactoe.docs:main"
 
 [build-system]
 requires = ["uv_build>=0.12.13,<0.13.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = ["game2048", "reluc", "tictactoe"]
+module-name = ["reluc", "tictactoe"]

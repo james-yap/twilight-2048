@@ -13,9 +13,8 @@ Needs [uv](https://docs.astral.sh/uv/) (Python 3.13 and NumPy).
 ```sh
 uv run ttt-play          # play Human (X) vs. compiled-network Minimax (O)
 uv run ttt-play --gephi  # same, streaming live neuron activations to Gephi
-uv run ttt-validate      # exhaustive check over all 5,478 reachable states and all 354,294 inputs
+uv run ttt-validate      # exhaustive check over all 5,478 reachable states (BFS) and all 354,294 inputs
 uv run ttt-measure       # network size and 1,000 games per Random / Minimax matchup
-uv run ttt-docs          # regenerate docs/reluc.html from the live compiled AST and network
 ```
 
 In the game, press keys `0`–`8` to place `X`, `N` for a new game, and `Q` to quit.
@@ -40,8 +39,6 @@ In reading order:
   state–move pairs) and the entire finite input domain (3^9 * 2 * 9 = 354,294 inputs).
 - `measure.py`: prints network size, per-stage neuron counts and 1,000 seeded games for each Random / Minimax matchup.
 - `play.py`: the terminal Human vs. Computer game and live Gephi streaming.
-- `docs.py`: generates `docs/reluc.html`, a live reference showing the Python subset, gate formulas, input/output
-  mappings, statement-to-neuron breakdown, parsed AST tree, layer shapes and worked traces.
 
 ## How the network works
 
